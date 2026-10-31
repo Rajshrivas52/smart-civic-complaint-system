@@ -1,6 +1,6 @@
 import React from 'react';
 
-const Card = ({ children, className = '', hoverable = false, ...props }) => {
+const Card = ({ children, className = '', hoverable = false, style = {}, ...props }) => {
   const baseStyle = {
     backgroundColor: 'var(--surface)',
     borderRadius: 'var(--radius)',
@@ -8,6 +8,7 @@ const Card = ({ children, className = '', hoverable = false, ...props }) => {
     boxShadow: 'var(--shadow-sm)',
     border: '1px solid var(--border)',
     transition: 'transform 0.2s ease, box-shadow 0.2s ease',
+    boxSizing: 'border-box'
   };
 
   const hoverStyle = hoverable ? {
@@ -19,7 +20,7 @@ const Card = ({ children, className = '', hoverable = false, ...props }) => {
   return (
     <div 
       className={`card ${className}`} 
-      style={{ ...baseStyle, ...(hoverable ? hoverStyle : {}) }}
+      style={{ ...baseStyle, ...hoverStyle, ...style }}
       {...props}
     >
       {children}

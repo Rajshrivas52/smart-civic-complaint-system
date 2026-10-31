@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { LayoutDashboard, FileText, ClipboardList, MapPin, Bell, User, HelpCircle, Settings, LogOut } from 'lucide-react';
+import { LayoutDashboard, FileText, ClipboardList, MapPin, User, HelpCircle, Settings, LogOut } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 const Sidebar = ({ isOpen, toggleSidebar }) => {
@@ -49,11 +49,6 @@ const Sidebar = ({ isOpen, toggleSidebar }) => {
           <NavLink to="/citizen/complaint-map" className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}>
             <MapPin size={20} />
             Complaint Map
-          </NavLink>
-          
-          <NavLink to="/citizen/notifications" className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}>
-            <Bell size={20} />
-            Notifications
           </NavLink>
           
           <NavLink to="/citizen/profile" className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}>

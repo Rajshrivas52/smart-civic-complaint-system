@@ -1,29 +1,44 @@
 import React from 'react';
 
-const Select = ({ label, id, error, options = [], className = '', ...props }) => {
+const Select = ({ label, id, error, options = [], className = '', style = {}, selectStyle: customSelectStyle = {}, ...props }) => {
   const containerStyle = {
     display: 'flex',
     flexDirection: 'column',
     gap: '0.4rem',
     marginBottom: '1rem',
-    width: '100%'
+    width: '100%',
+    maxWidth: '100%',
+    minWidth: 0,
+    boxSizing: 'border-box',
+    ...style
   };
 
   const labelStyle = {
     fontWeight: '500',
     fontSize: '0.9rem',
-    color: 'var(--text-main)'
+    color: 'var(--text-main)',
+    whiteSpace: 'nowrap',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis'
   };
 
-  const selectStyle = {
+  const baseSelectStyle = {
+    width: '100%',
+    maxWidth: '100%',
+    minWidth: 0,
+    boxSizing: 'border-box',
     padding: '0.75rem',
     borderRadius: 'var(--radius-sm)',
     border: `1px solid ${error ? 'var(--danger)' : 'var(--border)'}`,
-    fontSize: '1rem',
+    fontSize: '0.95rem',
     outline: 'none',
     transition: 'border-color 0.2s',
     backgroundColor: 'var(--surface)',
-    cursor: 'pointer'
+    cursor: 'pointer',
+    color: 'var(--text-main)',
+    textOverflow: 'ellipsis',
+    ...customSelectStyle,
+    ...(props.style || {})
   };
 
   const errorStyle = {
@@ -32,20 +47,28 @@ const Select = ({ label, id, error, options = [], className = '', ...props }) =>
     marginTop: '0.2rem'
   };
 
+  const { style: _discardedStyle, ...restProps } = props;
+
   return (
     <div style={containerStyle} className={className}>
       {label && <label htmlFor={id} style={labelStyle}>{label}</label>}
       <select 
         id={id}
-        style={selectStyle}
+        style={baseSelectStyle}
         onFocus={(e) => !error && (e.target.style.borderColor = 'var(--primary)')}
         onBlur={(e) => !error && (e.target.style.borderColor = 'var(--border)')}
-        {...props} 
+        {...restProps} 
       >
         <option value="" disabled>Select an option</option>
-        {options.map((opt, index) => (
-          <option key={index} value={opt.value || opt}>{opt.label || opt}</option>
-        ))}
+        {options.map((opt, index) => {
+          const value = opt && typeof opt === 'object' && opt.value !== undefined ? opt.value : opt;
+          const label = opt && typeof opt === 'object' && opt.label !== undefined ? opt.label : opt;
+          return (
+            <option key={index} value={value}>
+              {label}
+            </option>
+          );
+        })}
       </select>
       {error && <span style={errorStyle}>{error}</span>}
     </div>
