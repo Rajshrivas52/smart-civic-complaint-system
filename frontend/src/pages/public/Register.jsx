@@ -21,6 +21,15 @@ const MUNICIPAL_AREAS = [
   { value: 'Other', label: 'Other Ward / Area' }
 ];
 
+const DEPARTMENT_CHOICES = [
+  { value: 'Road Maintenance', label: 'Road Maintenance Department' },
+  { value: 'Sanitation', label: 'Sanitation & Waste Management' },
+  { value: 'Electricity', label: 'Electrical & Public Lighting' },
+  { value: 'Water Supply', label: 'Water Supply & Sewerage Board' },
+  { value: 'Drainage', label: 'Stormwater & Drainage Division' },
+  { value: 'Traffic Management', label: 'Traffic Control & Safety Bureau' }
+];
+
 const ROLES = [
   { value: 'citizen', label: 'Citizen (Report & Track Grievances)' },
   { value: 'department', label: 'Department Staff (Field & Maintenance Ops)' }
@@ -36,6 +45,7 @@ const Register = () => {
     phone: '',
     area: 'City Center',
     role: 'citizen',
+    departmentName: 'Road Maintenance',
     password: '',
     confirmPassword: ''
   });
@@ -110,6 +120,7 @@ const Register = () => {
         phone: formData.phone.trim(),
         area: formData.area,
         role: formData.role,
+        departmentName: formData.role === 'department' ? (formData.departmentName || 'Road Maintenance') : undefined,
         password: formData.password
       };
 
@@ -246,6 +257,20 @@ const Register = () => {
               options={ROLES}
             />
           </div>
+
+          {/* Department Choice when registering as Department Officer */}
+          {formData.role === 'department' && (
+            <div style={{ marginTop: '1rem' }}>
+              <Select
+                label="Assigned Municipal Department *"
+                id="departmentName"
+                value={formData.departmentName}
+                onChange={handleChange}
+                options={DEPARTMENT_CHOICES}
+                required
+              />
+            </div>
+          )}
 
           {/* Password */}
           <div style={{ position: 'relative' }}>

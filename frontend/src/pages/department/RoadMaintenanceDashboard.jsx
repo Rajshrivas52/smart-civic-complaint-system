@@ -41,6 +41,7 @@ import ComplaintDetailsModal from '../../components/department/ComplaintDetailsM
 import StatusUpdateModal from '../../components/department/StatusUpdateModal';
 import { getDepartmentById, DEPARTMENTS } from '../../utils/departmentConfig';
 import { initialRoadComplaints, initialDepartmentActivities } from '../../utils/mockRoadMaintenanceData';
+import { useAuth } from '../../context/AuthContext';
 import { getComplaints, updateComplaintStatus } from '../../services/api';
 import './RoadMaintenanceDashboard.css';
 
@@ -54,15 +55,110 @@ const slaPerformanceData = [
   { month: 'Sep', assigned: 18, resolved: 14 }
 ];
 
+// Realistic Mock Data for Any Municipal Department (Fallback when API has 0 records)
+const getDepartmentMockComplaints = (dept) => {
+  if (!dept || dept.id === 'road-maintenance') return initialRoadComplaints;
+
+  const sampleTitles = {
+    sanitation: [
+      { title: 'Community Dumpster Overflowing', category: 'Garbage Overflow', priority: 'High', area: 'City Center' },
+      { title: 'Uncollected Commercial Waste on Market Street', category: 'Unswept Streets', priority: 'Medium', area: 'Main Market' },
+      { title: 'Illegal Construction Debris Dumped on Footpath', category: 'Illegal Debris Dumping', priority: 'High', area: 'Thatipur' },
+      { title: 'Damaged Public Dustbin near Bus Stand', category: 'Damaged Public Dustbin', priority: 'Low', area: 'Railway Road' },
+      { title: 'Hazardous Waste Dumped near Clinic', category: 'Biomedical Waste Risk', priority: 'Critical', area: 'Hazira' }
+    ],
+    electrical: [
+      { title: 'Streetlight Pole Not Working on Main Avenue', category: 'Broken Streetlight', priority: 'High', area: 'Thatipur' },
+      { title: 'Low Hanging Power Line across Roadway', category: 'Exposed High Voltage Wire', priority: 'Critical', area: 'Lashkar' },
+      { title: 'Frequent Voltage Fluctuations in Residential Block', category: 'Power Fluctuation', priority: 'Medium', area: 'Morar' },
+      { title: 'Sparks Emitting from Local Transformer', category: 'Transformer Fault', priority: 'Critical', area: 'City Center' },
+      { title: 'Streetlights Remaining ON during Daylight', category: 'Light Sensor Timer Failure', priority: 'Low', area: 'Phool Bagh' }
+    ],
+    'water-supply': [
+      { title: 'Underground Pipeline Leak Flooding Street', category: 'Pipeline Leakage', priority: 'High', area: 'City Center' },
+      { title: 'Turbid & Contaminated Tap Water Supply', category: 'Water Contamination', priority: 'Critical', area: 'Lashkar' },
+      { title: 'Very Low Water Pressure in Morning Supply', category: 'Low Supply Pressure', priority: 'Medium', area: 'Thatipur' },
+      { title: 'Sewage Mixing with Potable Water Line', category: 'Sewage Line Overflow', priority: 'Critical', area: 'Morar' },
+      { title: 'Defective Main Distribution Sluice Valve', category: 'Main Valve Repair', priority: 'High', area: 'Hazira' }
+    ],
+    drainage: [
+      { title: 'Main Storm Drain Choked with Silt & Plastic', category: 'Drain Blockage', priority: 'High', area: 'City Center' },
+      { title: 'Missing Manhole Cover on Pedestrian Pathway', category: 'Open Manhole Hazard', priority: 'Critical', area: 'Main Market' },
+      { title: 'Severe Monsoon Waterlogging at Low-lying Junction', category: 'Monsoon Waterlogging', priority: 'Critical', area: 'Thatipur' },
+      { title: 'Broken Culvert Slab blocking rainwater discharge', category: 'Culvert Siltation', priority: 'High', area: 'Lashkar' },
+      { title: 'Clogged Gully Trap causing foul street odor', category: 'Gully Trap Repair', priority: 'Low', area: 'Railway Road' }
+    ],
+    'traffic-management': [
+      { title: 'Traffic Signal Blinkers Stuck on Red', category: 'Traffic Signal Fault', priority: 'Critical', area: 'City Center' },
+      { title: 'Damaged Concrete Crash Barrier on Highway Curve', category: 'Fallen Road Barrier', priority: 'High', area: 'Morar' },
+      { title: 'Fallen Tree Branch Obstructing Left Lane', category: 'Hazardous Obstruction', priority: 'High', area: 'Thatipur' },
+      { title: 'Speed Limit & School Ahead Signboard Missing', category: 'Blind Spot Warning Signs', priority: 'Medium', area: 'Lashkar' }
+    ]
+  };
+
+  const templates = sampleTitles[dept.id] || sampleTitles['road-maintenance'] || [];
+  return templates.map((t, idx) => ({
+    id: `CIV-${dept.code || 'DEPT'}-${1020 + idx}`,
+    title: t.title,
+    category: t.category,
+    location: `${t.area}, Gwalior`,
+    address: `${t.area} Sector ${idx + 1}, Gwalior`,
+    submittedDate: '2026-09-16',
+    priority: t.priority,
+    severity: t.priority,
+    status: idx === 0 ? 'Pending' : (idx === 1 ? 'In Progress' : (idx === 2 ? 'Assigned' : 'Resolved')),
+    department: dept.name,
+    description: `Citizen reported civic issue regarding ${t.title.toLowerCase()}. Immediate departmental attention required.`,
+    citizenImage: 'https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?w=600&auto=format&fit=crop&q=60',
+    image: 'https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?w=600&auto=format&fit=crop&q=60',
+    citizenName: `Citizen (${t.area})`,
+    citizenPhone: '+91 98000 00000',
+    assignedStaff: dept.staffName || 'Field Officer',
+    workRemarks: idx > 1 ? 'Inspection scheduled with local field crew.' : '',
+    resolutionRemarks: idx === 3 ? 'Issue resolved and certified by departmental inspector.' : '',
+    timeline: [
+      { step: 'Complaint Submitted', date: '2026-09-16 08:30 AM', by: 'Reporting Citizen' },
+      { step: 'Routed to Department', date: '2026-09-16 08:35 AM', by: 'Civic AI Routing' }
+    ]
+  }));
+};
+
 const RoadMaintenanceDashboard = () => {
   const navigate = useNavigate();
 
-  // Selected Department ID State ('road-maintenance' default)
-  const [selectedDeptId, setSelectedDeptId] = useState('road-maintenance');
+  const { user } = useAuth();
+
+  // Helper to resolve department id from user object
+  const resolveDeptId = (userObj) => {
+    if (!userObj) return 'road-maintenance';
+    const deptStr = (userObj.departmentName || userObj.department || userObj.name || '').toLowerCase();
+    if (deptStr.includes('sanit') || deptStr.includes('waste')) return 'sanitation';
+    if (deptStr.includes('elect') || deptStr.includes('power') || deptStr.includes('light')) return 'electrical';
+    if (deptStr.includes('water') || deptStr.includes('sewer')) return 'water-supply';
+    if (deptStr.includes('drain')) return 'drainage';
+    if (deptStr.includes('traffic') || deptStr.includes('sign')) return 'traffic-management';
+    if (deptStr.includes('road')) return 'road-maintenance';
+    return 'road-maintenance';
+  };
+
+  // Selected Department ID State (detects logged-in user's department)
+  const [selectedDeptId, setSelectedDeptId] = useState(() => resolveDeptId(user));
   const activeDepartment = useMemo(() => getDepartmentById(selectedDeptId), [selectedDeptId]);
 
-  // Complaints State
-  const [complaints, setComplaints] = useState(initialRoadComplaints);
+  // Sync department when user changes or logs in
+  React.useEffect(() => {
+    if (user && user.role === 'department') {
+      setSelectedDeptId(resolveDeptId(user));
+    }
+  }, [user]);
+
+  // Complaints State initialized for the active department
+  const [complaints, setComplaints] = useState(() => getDepartmentMockComplaints(activeDepartment));
+
+  // Switch initial complaints when active department changes
+  React.useEffect(() => {
+    setComplaints(getDepartmentMockComplaints(activeDepartment));
+  }, [selectedDeptId]);
 
   // Department Activity Logs State
   const [activities, setActivities] = useState(initialDepartmentActivities);
@@ -174,32 +270,51 @@ const RoadMaintenanceDashboard = () => {
       try {
         const res = await getComplaints({ limit: 50 });
         if (isMounted && res.success && Array.isArray(res.data) && res.data.length > 0) {
-          const mapped = res.data.map(item => ({
-            id: item.complaintId || item._id,
-            _id: item._id,
-            title: item.title,
-            category: item.category,
-            location: `${item.area || 'City Center'}, Gwalior`,
-            address: item.address,
-            submittedDate: (item.createdAt || '').slice(0, 10),
-            priority: item.priority || 'Medium',
-            severity: item.severity || 'Medium',
-            status: item.status || 'Pending',
-            department: item.departmentName || 'Road Maintenance',
-            description: item.description,
-            image: item.image || "https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?auto=format&fit=crop&q=80&w=600",
-            citizenName: item.citizenName || 'Citizen User',
-            citizenPhone: item.citizenPhone || '+91 98000 00000',
-            assignedStaff: activeDepartment.staffName,
-            workRemarks: '',
-            resolutionRemarks: item.resolutionImage ? 'Inspection verified' : '',
-            timeline: item.timeline?.map(t => ({
-              step: t.status,
-              date: t.date ? new Date(t.date).toLocaleString() : '',
-              by: t.updatedByName || 'Officer'
-            })) || []
-          }));
-          setComplaints(mapped);
+          const deptCats = (activeDepartment.categories || []).map(c => c.toLowerCase());
+          const deptNameLower = (activeDepartment.name || '').toLowerCase();
+          const deptShortLower = (activeDepartment.shortName || '').toLowerCase();
+
+          // Filter complaints for this active department
+          const matching = res.data.filter(item => {
+            const catLower = (item.category || '').toLowerCase();
+            const dNameLower = (item.departmentName || '').toLowerCase();
+            return (
+              deptCats.some(c => catLower.includes(c) || c.includes(catLower)) ||
+              dNameLower.includes(deptShortLower) ||
+              deptShortLower.includes(dNameLower) ||
+              dNameLower.includes(deptNameLower)
+            );
+          });
+
+          if (matching.length > 0) {
+            const mapped = matching.map(item => ({
+              id: item.complaintId || item._id,
+              _id: item._id,
+              title: item.title,
+              category: item.category,
+              location: `${item.area || 'City Center'}, Gwalior`,
+              address: item.address,
+              submittedDate: (item.createdAt || '').slice(0, 10),
+              priority: item.priority || 'Medium',
+              severity: item.severity || 'Medium',
+              status: item.status || 'Pending',
+              department: item.departmentName || activeDepartment.name,
+              description: item.description,
+              image: item.image || "https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?auto=format&fit=crop&q=80&w=600",
+              citizenImage: item.image || "https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?auto=format&fit=crop&q=80&w=600",
+              citizenName: item.citizenName || 'Citizen User',
+              citizenPhone: item.citizenPhone || '+91 98000 00000',
+              assignedStaff: user?.name || activeDepartment.staffName,
+              workRemarks: '',
+              resolutionRemarks: item.resolutionImage ? 'Inspection verified' : '',
+              timeline: item.timeline?.map(t => ({
+                step: t.status,
+                date: t.date ? new Date(t.date).toLocaleString() : '',
+                by: t.updatedByName || 'Officer'
+              })) || []
+            }));
+            setComplaints(mapped);
+          }
         }
       } catch (err) {
         console.warn('Backend department complaints fetch skipped:', err.message);
@@ -208,7 +323,7 @@ const RoadMaintenanceDashboard = () => {
 
     loadDeptComplaints();
     return () => { isMounted = false; };
-  }, [activeDepartment]);
+  }, [activeDepartment, user]);
 
   // Status Update Handler (Updates React state & persists to backend)
   const handleSaveStatusUpdate = async (updatedPayload) => {
@@ -592,7 +707,7 @@ const RoadMaintenanceDashboard = () => {
                           <td>{renderStatusBadge(item.status)}</td>
                           <td>
                             <span className="cell-staff">
-                              <UserCheck size={13} className="text-muted" /> {item.assignedStaff}
+                              <UserCheck size={13} className="text-muted" /> {item.assignedStaff || user?.name || activeDepartment.staffName}
                             </span>
                           </td>
                           <td>

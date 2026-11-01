@@ -1,7 +1,12 @@
 /* Status Update Modal Styles */
 
 .status-update-card {
-  max-width: 580px;
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 16px !important;
+  max-width: 580px !important;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.3) !important;
 }
 
 .status-selection-box {

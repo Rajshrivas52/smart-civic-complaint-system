@@ -23,7 +23,21 @@ const DepartmentHeader = ({
   toggleSidebar 
 }) => {
   const navigate = useNavigate();
-  const { logoutUser } = useAuth();
+  const { user, logoutUser } = useAuth();
+  
+  // Dynamic staff identity from logged-in user with department fallback
+  const staffName = user?.name || department?.staffName || 'Department Officer';
+  const staffRole = user?.departmentName 
+    ? `${user.departmentName} Officer` 
+    : (department?.staffRole || 'Field Officer');
+  const deptTitle = user?.departmentName || department?.name || 'Civic Department';
+  const staffInitials = staffName
+    .split(' ')
+    .filter(Boolean)
+    .map(n => n[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase() || 'DO';
   const [showNotifications, setShowNotifications] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
 
@@ -119,11 +133,11 @@ const DepartmentHeader = ({
               onClick={() => setShowProfileMenu(!showProfileMenu)}
             >
               <div className="staff-avatar">
-                {department.staffName ? department.staffName.split(' ').map(n=>n[0]).join('') : 'SS'}
+                {staffInitials}
               </div>
               <div className="staff-info hidden-mobile">
-                <span className="staff-name">{department.staffName || 'Eng. Suresh Sharma'}</span>
-                <span className="staff-role">{department.staffRole || 'Senior Road Officer'}</span>
+                <span className="staff-name">{staffName}</span>
+                <span className="staff-role">{staffRole}</span>
               </div>
               <ChevronDown size={14} className="text-muted" />
             </div>
@@ -131,8 +145,8 @@ const DepartmentHeader = ({
             {showProfileMenu && (
               <div className="dept-popover-dropdown profile-dropdown">
                 <div className="profile-dropdown-header">
-                  <p className="font-bold">{department.staffName}</p>
-                  <p className="text-muted-sm">{department.name}</p>
+                  <p className="font-bold">{staffName}</p>
+                  <p className="text-muted-sm">{deptTitle}</p>
                 </div>
                 <div className="dropdown-divider" />
                 <button className="dropdown-menu-item" onClick={() => setShowProfileMenu(false)}>

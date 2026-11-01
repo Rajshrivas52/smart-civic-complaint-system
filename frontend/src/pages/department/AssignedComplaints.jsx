@@ -1,12 +1,8 @@
 import React from 'react';
+import RoadMaintenanceDashboard from './RoadMaintenanceDashboard';
 
 const AssignedComplaints = () => {
-  return (
-    <div className="page-container">
-      <h1>AssignedComplaints</h1>
-      <p>This is a placeholder page for AssignedComplaints.</p>
-    </div>
-  );
+  return <RoadMaintenanceDashboard />;
 };
 
 export default AssignedComplaints;

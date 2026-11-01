@@ -381,6 +381,22 @@ const Login = () => {
             >
               Roads Dept
             </button>
+            <button
+              type="button"
+              className="btn btn-outline"
+              style={{ fontSize: '0.75rem', padding: '0.25rem 0.5rem' }}
+              onClick={() => fillDemoAccount('sanitation@smartcivic.gov.in', 'Dept@123')}
+            >
+              Sanitation Dept
+            </button>
+            <button
+              type="button"
+              className="btn btn-outline"
+              style={{ fontSize: '0.75rem', padding: '0.25rem 0.5rem' }}
+              onClick={() => fillDemoAccount('electricity@smartcivic.gov.in', 'Dept@123')}
+            >
+              Electricity Dept
+            </button>
           </div>
         </div>
 

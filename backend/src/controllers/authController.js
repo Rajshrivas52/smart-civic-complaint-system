@@ -28,7 +28,7 @@ const formatUserResponse = (account) => {
   return {
     _id: account._id,
     userId: account.userId || account.adminId || account.departmentId || `ID-${account._id.toString().slice(-4).toUpperCase()}`,
-    name: account.name,
+    name: role === 'department' ? (account.head || account.name) : account.name,
     email: account.email,
     phone: account.phone || '',
     role: role,
@@ -132,10 +132,11 @@ export const register = async (req, res, next) => {
 
     } else if (assignedRole === 'department') {
       // Check if department exists by email or name in departments collection
+      const chosenDeptName = (departmentName || 'Road Maintenance').trim();
       const existingDept = await Department.findOne({
         $or: [
           { email: normalizedEmail },
-          { name: (departmentName || name).trim() }
+          { name: new RegExp('^' + chosenDeptName.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&') + '$', 'i') }
         ]
       });
 
@@ -143,13 +144,14 @@ export const register = async (req, res, next) => {
         existingDept.password = password;
         existingDept.email = normalizedEmail;
         existingDept.role = 'department';
+        existingDept.head = name.trim();
         await existingDept.save();
         newAccount = existingDept;
       } else {
-        const deptCode = (name.substring(0, 4) || 'DEPT').toUpperCase();
+        const deptCode = (chosenDeptName.substring(0, 4) || 'DEPT').toUpperCase();
         newAccount = await Department.create({
           departmentId: `DEPT-${Date.now().toString().slice(-4)}`,
-          name: name.trim(),
+          name: chosenDeptName,
           code: deptCode,
           email: normalizedEmail,
           phone: (phone || '').trim(),
