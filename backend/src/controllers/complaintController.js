@@ -293,6 +293,8 @@ export const createComplaint = async (req, res, next) => {
       });
     } catch (reportIssueErr) {
       console.warn('[Database] ReportIssue collection insert warning:', reportIssueErr.message);
+    }
+
     // 6b. Attempt AI-powered classification (non-blocking)
     try {
       const aiServiceUrl = process.env.AI_SERVICE_URL || 'http://localhost:8000';
