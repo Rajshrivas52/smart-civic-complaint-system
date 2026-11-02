@@ -6,6 +6,7 @@ import Admin from '../models/Admin.js';
 import Department from '../models/Department.js';
 import User from '../models/User.js';
 import { USER_ROLES } from '../constants/civicConstants.js';
+import { generateUniqueDepartmentCode, normalizeDepartmentCode } from '../utils/departmentHelper.js';
 
 const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
@@ -131,11 +132,26 @@ export const register = async (req, res, next) => {
       });
 
     } else if (assignedRole === 'department') {
+      const targetDeptName = (departmentName || name).trim();
+      const userProvidedCode = req.body.code || req.body.departmentCode;
+
+      // If user supplied a code explicitly, validate that it is unique
+      if (userProvidedCode) {
+        const normalizedCode = normalizeDepartmentCode(userProvidedCode);
+        const codeConflict = await Department.findOne({ code: normalizedCode });
+        if (codeConflict && codeConflict.email !== normalizedEmail) {
+          return res.status(409).json({
+            success: false,
+            message: `Department code '${normalizedCode}' already exists. Please choose a different code.`
+          });
+        }
+      }
+
       // Check if department exists by email or name in departments collection
       const existingDept = await Department.findOne({
         $or: [
           { email: normalizedEmail },
-          { name: (departmentName || name).trim() }
+          { name: targetDeptName }
         ]
       });
 
@@ -143,13 +159,16 @@ export const register = async (req, res, next) => {
         existingDept.password = password;
         existingDept.email = normalizedEmail;
         existingDept.role = 'department';
+        if (userProvidedCode) {
+          existingDept.code = normalizeDepartmentCode(userProvidedCode);
+        }
         await existingDept.save();
         newAccount = existingDept;
       } else {
-        const deptCode = (name.substring(0, 4) || 'DEPT').toUpperCase();
+        const deptCode = await generateUniqueDepartmentCode(targetDeptName, userProvidedCode);
         newAccount = await Department.create({
           departmentId: `DEPT-${Date.now().toString().slice(-4)}`,
-          name: name.trim(),
+          name: targetDeptName,
           code: deptCode,
           email: normalizedEmail,
           phone: (phone || '').trim(),
@@ -452,7 +471,7 @@ export const googleAuth = async (req, res, next) => {
         await existingDept.save({ validateBeforeSave: false });
         newAccount = existingDept;
       } else {
-        const deptCode = (targetDeptName.substring(0, 4) || 'DEPT').toUpperCase();
+        const deptCode = await generateUniqueDepartmentCode(targetDeptName);
         newAccount = await Department.create({
           departmentId: deptId,
           name: targetDeptName,

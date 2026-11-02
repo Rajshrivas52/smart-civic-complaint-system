@@ -128,19 +128,35 @@ export const seedDatabase = async () => {
       console.log('[Seeder] Created default system settings.');
     }
 
-    // 2. Seed Departments in `departments` collection
+    // 2. Seed Departments in `departments` collection (Idempotent upsert by code)
     for (const dept of defaultDepartments) {
-      const exists = await Department.findOne({ code: dept.code });
-      if (!exists) {
-        await Department.create(dept);
-        console.log(`[Seeder] Seeded department: ${dept.name} (${dept.code})`);
-      } else if (!exists.password) {
-        exists.password = dept.password;
-        exists.email = dept.email;
-        exists.role = 'department';
-        await exists.save();
-        console.log(`[Seeder] Updated credentials for department: ${dept.name}`);
-      }
+      const normalizedCode = dept.code.toUpperCase().trim();
+      await Department.findOneAndUpdate(
+        { code: normalizedCode },
+        {
+          $setOnInsert: {
+            departmentId: dept.departmentId,
+            name: dept.name,
+            code: normalizedCode,
+            password: dept.password,
+            status: dept.status || 'Active',
+            categories: dept.categories || [],
+            staffCount: dept.staffCount || 0,
+            staff: dept.staff || []
+          },
+          $set: {
+            description: dept.description,
+            head: dept.head,
+            phone: dept.phone,
+            email: dept.email,
+            role: 'department',
+            officeLocation: dept.officeLocation,
+            iconName: dept.iconName
+          }
+        },
+        { upsert: true, new: true, setDefaultsOnInsert: true }
+      );
+      console.log(`[Seeder] Seeded/verified department: ${dept.name} (${normalizedCode})`);
     }
 
     // 3. Seed Admins in `admins` collection

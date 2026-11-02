@@ -14,6 +14,14 @@ export const errorHandler = (err, req, res, next) => {
   let statusCode = res.statusCode === 200 ? 500 : res.statusCode;
   let message = err.message || 'Internal Server Error';
 
+  // Handle Mongoose duplicate key error (E11000)
+  if (err.code === 11000) {
+    statusCode = 409;
+    const field = Object.keys(err.keyValue || {})[0] || 'field';
+    const value = err.keyValue ? err.keyValue[field] : '';
+    message = `Conflict: A record with ${field} '${value}' already exists. Please use a unique value.`;
+  }
+
   // Handle Mongoose disconnected / buffering timeout
   if (err.name === 'MongooseError' && err.message.includes('buffering timed out')) {
     statusCode = 503;

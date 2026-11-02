@@ -1,6 +1,7 @@
 import Citizen from '../models/Citizen.js';
 import Admin from '../models/Admin.js';
 import Department from '../models/Department.js';
+import { generateUniqueDepartmentCode, normalizeDepartmentCode } from '../utils/departmentHelper.js';
 
 /**
  * Get all users across collections (Admin action)
@@ -111,14 +112,30 @@ export const createUser = async (req, res, next) => {
         status: 'Active'
       });
     } else if (assignedRole === 'department') {
-      const existing = await Department.findOne({ email: normalizedEmail });
-      if (existing) {
-        return res.status(400).json({ success: false, message: 'Department with this email already exists.' });
+      const trimmedName = name.trim();
+      const existingEmail = await Department.findOne({ email: normalizedEmail });
+      if (existingEmail) {
+        return res.status(409).json({ success: false, message: 'Department with this email already exists.' });
       }
-      const deptCode = (name.substring(0, 4) || 'DEPT').toUpperCase();
+
+      const existingName = await Department.findOne({ name: trimmedName });
+      if (existingName) {
+        return res.status(409).json({ success: false, message: `Department with name '${trimmedName}' already exists.` });
+      }
+
+      const userProvidedCode = req.body.code || req.body.departmentCode;
+      if (userProvidedCode) {
+        const normalizedCode = normalizeDepartmentCode(userProvidedCode);
+        const existingCode = await Department.findOne({ code: normalizedCode });
+        if (existingCode) {
+          return res.status(409).json({ success: false, message: `Department code '${normalizedCode}' already exists.` });
+        }
+      }
+
+      const deptCode = await generateUniqueDepartmentCode(trimmedName, userProvidedCode);
       newUser = await Department.create({
         departmentId: `DEPT-${Date.now().toString().slice(-4)}`,
-        name: name.trim(),
+        name: trimmedName,
         code: deptCode,
         email: normalizedEmail,
         phone: (phone || '').trim(),
@@ -135,6 +152,12 @@ export const createUser = async (req, res, next) => {
     });
   } catch (error) {
     console.error('[createUser Error]:', error);
+    if (error.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: 'Conflict: A record with this unique identifier already exists.'
+      });
+    }
     return res.status(500).json({
       success: false,
       message: error.message || 'Failed to create user.'
