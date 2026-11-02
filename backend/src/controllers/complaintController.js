@@ -295,7 +295,7 @@ export const createComplaint = async (req, res, next) => {
       console.warn('[Database] ReportIssue collection insert warning:', reportIssueErr.message);
     }
 
-    // 6c. Attempt AI-powered classification (non-blocking)
+    // 6b. Attempt AI-powered classification (non-blocking)
     try {
       const aiServiceUrl = process.env.AI_SERVICE_URL || 'http://localhost:8000';
       const aiResponse = await fetch(`${aiServiceUrl}/classify`, {
@@ -425,11 +425,16 @@ export const getComplaints = async (req, res, next) => {
     if (role === 'citizen') {
       filter.citizen = user._id;
     } else if (role === 'department') {
-      filter.$or = [
+      const deptTitle = user.departmentName || user.name || '';
+      const deptConditions = [
         { department: user._id },
-        { departmentName: new RegExp(`^${escapeRegex(user.name)}$`, 'i') },
-        { departmentName: new RegExp(escapeRegex(user.name.split(' ')[0]), 'i') }
+        { departmentName: new RegExp(`^${escapeRegex(deptTitle)}$`, 'i') },
+        { departmentName: new RegExp(escapeRegex(deptTitle.split(' ')[0]), 'i') }
       ];
+      if (user.categories && Array.isArray(user.categories) && user.categories.length > 0) {
+        deptConditions.push({ category: { $in: user.categories } });
+      }
+      filter.$or = deptConditions;
     }
     // Admin has global visibility, no initial constraint
 

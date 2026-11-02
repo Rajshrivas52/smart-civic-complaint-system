@@ -1,11 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Menu, Search, Bell, ChevronDown, Shield, Loader2, X } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 import { getAuthUser, searchComplaints } from '../services/api';
 
 const AdminNavbar = ({ title = 'Admin Dashboard', toggleSidebar, unreadNotifications = 3 }) => {
   const navigate = useNavigate();
-  const user = getAuthUser();
+  const auth = useAuth();
+  const user = auth?.user || getAuthUser();
   const displayName = user?.name || 'System Admin';
   const displayRole = user?.role === 'admin' ? 'Municipal Overseer' : (user?.role || 'Admin');
   const initials = displayName

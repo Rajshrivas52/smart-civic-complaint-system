@@ -1,12 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Menu, Search, Bell, ChevronDown, Loader2, X } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 import { getAuthUser, searchComplaints } from '../services/api';
 
 const TopHeader = ({ title = 'Dashboard', toggleSidebar, unreadNotifications = 5 }) => {
   const navigate = useNavigate();
-  const user = getAuthUser();
-  const displayName = user?.name || 'Raj Shrivas';
+  const auth = useAuth();
+  const user = auth?.user || getAuthUser();
+  const displayName = user?.name || 'Citizen User';
   const displayRole = user?.role ? (user.role.charAt(0).toUpperCase() + user.role.slice(1)) : 'Citizen';
   const initials = displayName
     .split(' ')

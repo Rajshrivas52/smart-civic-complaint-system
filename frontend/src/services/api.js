@@ -295,7 +295,6 @@ export const createDepartment = async (deptData) => {
     body: JSON.stringify(deptData)
   });
 };
-
 export const getUsers = async () => {
   return apiRequest('/users', { method: 'GET' });
 };

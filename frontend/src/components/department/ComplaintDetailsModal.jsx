@@ -19,8 +19,9 @@ import './ComplaintDetailsModal.css';
 const ComplaintDetailsModal = ({ complaint, onClose, onOpenStatusModal }) => {
   if (!complaint) return null;
 
-  const getPriorityClass = (priority) => {
-    switch (priority.toLowerCase()) {
+  const getPriorityClass = (priority = 'Medium') => {
+    const p = String(priority || 'Medium').toLowerCase();
+    switch (p) {
       case 'critical': return 'badge-danger font-bold';
       case 'high': return 'badge-danger';
       case 'medium': return 'badge-warning';
@@ -28,8 +29,9 @@ const ComplaintDetailsModal = ({ complaint, onClose, onOpenStatusModal }) => {
     }
   };
 
-  const getStatusClass = (status) => {
-    switch (status.toLowerCase()) {
+  const getStatusClass = (status = 'Pending') => {
+    const s = String(status || 'Pending').toLowerCase();
+    switch (s) {
       case 'resolved': return 'badge-success';
       case 'in progress': return 'badge-warning';
       case 'on hold': return 'badge-default';
@@ -116,10 +118,10 @@ const ComplaintDetailsModal = ({ complaint, onClose, onOpenStatusModal }) => {
           <div className="detail-section">
             <h4 className="detail-section-title">Citizen Image Inspection</h4>
             <div className="image-inspection-container">
-              {complaint.citizenImage ? (
+              {(complaint.citizenImage || complaint.image) ? (
                 <img 
-                  src={complaint.citizenImage} 
-                  alt={complaint.title} 
+                  src={complaint.citizenImage || complaint.image} 
+                  alt={complaint.title || 'Complaint Evidence'} 
                   className="citizen-inspection-img" 
                 />
               ) : (
