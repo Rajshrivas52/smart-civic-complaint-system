@@ -12,7 +12,8 @@ import {
   Search,
   Menu,
   HardHat,
-  Building2
+  Building2,
+  LogOut
 } from 'lucide-react';
 import DepartmentSelector from './DepartmentSelector';
 import './DepartmentHeader.css';
@@ -171,12 +172,52 @@ const DepartmentHeader = ({
                 <button className="dropdown-menu-item" onClick={() => setShowProfileMenu(false)}>
                   <User size={15} /> Staff Profile Settings
                 </button>
-                <button className="dropdown-menu-item text-danger" onClick={() => { setShowProfileMenu(false); logoutUser(); navigate('/login'); }}>
-                  Log out of Department
+                <button 
+                  className="dropdown-menu-item text-danger" 
+                  onClick={async () => { 
+                    setShowProfileMenu(false); 
+                    await logoutUser(); 
+                    navigate('/login', {
+                      state: { message: 'You have logged out of your session successfully.' }
+                    }); 
+                  }}
+                  style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
+                >
+                  <LogOut size={15} /> Log out of Session
                 </button>
               </div>
             )}
           </div>
+
+          {/* Direct Session Logout Button */}
+          <button 
+            className="dept-session-logout-btn"
+            onClick={async () => {
+              await logoutUser();
+              navigate('/login', {
+                state: { message: 'You have logged out of your session successfully.' }
+              });
+            }}
+            title="Log out of session"
+            aria-label="Log out of session"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '6px 14px',
+              borderRadius: '8px',
+              border: '1px solid rgba(239, 68, 68, 0.35)',
+              backgroundColor: 'rgba(239, 68, 68, 0.08)',
+              color: '#dc2626',
+              fontSize: '0.825rem',
+              fontWeight: 600,
+              cursor: 'pointer',
+              transition: 'all 0.2s ease'
+            }}
+          >
+            <LogOut size={15} />
+            <span className="hidden-mobile">Logout</span>
+          </button>
         </div>
       </div>
 

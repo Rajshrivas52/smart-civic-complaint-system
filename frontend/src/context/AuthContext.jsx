@@ -45,10 +45,13 @@ export const AuthProvider = ({ children }) => {
     return data;
   };
 
-  const logoutUser = () => {
-    apiLogout();
-    setUser(null);
-    setToken(null);
+  const logoutUser = async () => {
+    try {
+      await apiLogout();
+    } finally {
+      setUser(null);
+      setToken(null);
+    }
   };
 
   const value = {

@@ -7,7 +7,8 @@ import {
   updateProfile,
   updatePassword,
   forgotPassword,
-  resetPassword
+  resetPassword,
+  logout
 } from '../controllers/authController.js';
 import { protect } from '../middlewares/authMiddleware.js';
 
@@ -16,6 +17,7 @@ const router = express.Router();
 // Public routes
 router.post('/register', register);
 router.post('/login', login);
+router.post('/logout', logout);
 router.post('/google', googleAuth);
 router.post('/forgot-password', forgotPassword);
 router.post('/reset-password', resetPassword);

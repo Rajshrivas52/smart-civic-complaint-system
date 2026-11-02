@@ -811,3 +811,19 @@ export const resetPassword = async (req, res, next) => {
   }
 };
 
+/**
+ * @desc    Log out current session
+ * @route   POST /api/auth/logout
+ * @access  Public
+ */
+export const logout = async (req, res, next) => {
+  try {
+    return res.status(200).json({
+      success: true,
+      message: 'Logged out of session successfully'
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+

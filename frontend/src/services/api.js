@@ -150,8 +150,12 @@ export const updateUserProfile = async (profileData) => {
   return data;
 };
 
-export const logout = () => {
-  clearAuthSession();
+export const logout = async () => {
+  try {
+    await apiRequest('/auth/logout', { method: 'POST' }).catch(() => {});
+  } finally {
+    clearAuthSession();
+  }
 };
 
 // --------------------------------------------------------------------------
