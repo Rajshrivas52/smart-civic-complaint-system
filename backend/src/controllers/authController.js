@@ -34,7 +34,11 @@ const formatUserResponse = (account) => {
     phone: account.phone || '',
     role: role,
     department: role === 'department' ? account._id : (account.department || null),
-    departmentName: role === 'department' ? account.name : (account.departmentName || null),
+    departmentName: role === 'department' 
+      ? (account.name?.split(' - ')[0]?.trim() || account.name) 
+      : (account.departmentName || null),
+    departmentCode: account.code || null,
+    categories: account.categories || [],
     area: account.area || '',
     city: account.city || 'Gwalior',
     state: account.state || 'Madhya Pradesh',
@@ -132,10 +136,23 @@ export const register = async (req, res, next) => {
       });
 
     } else if (assignedRole === 'department') {
-      const targetDeptName = (departmentName || name).trim();
+      const chosenDeptName = (departmentName || name).trim();
       const userProvidedCode = req.body.code || req.body.departmentCode;
 
-      // If user supplied a code explicitly, validate that it is unique
+      // 1. Check if email is already taken across collections
+      const existingCitizen = await Citizen.findOne({ email: normalizedEmail });
+      const existingAdmin = await Admin.findOne({ email: normalizedEmail });
+      const existingDeptWithEmail = await Department.findOne({ email: normalizedEmail });
+
+      if (existingCitizen || existingAdmin || (existingDeptWithEmail && !existingDeptWithEmail.email.includes('@smartcivic.gov.in'))) {
+        return res.status(400).json({
+          success: false,
+          message: 'An account with this email address already exists. Please log in with your credentials.'
+        });
+      }
+
+      // 2. Resolve target department code
+      let deptCode;
       if (userProvidedCode) {
         const normalizedCode = normalizeDepartmentCode(userProvidedCode);
         const codeConflict = await Department.findOne({ code: normalizedCode });
@@ -145,35 +162,64 @@ export const register = async (req, res, next) => {
             message: `Department code '${normalizedCode}' already exists. Please choose a different code.`
           });
         }
+        deptCode = normalizedCode;
+      } else {
+        deptCode = await generateUniqueDepartmentCode(chosenDeptName);
       }
 
-      // Check if department exists by email or name in departments collection
-      const chosenDeptName = (departmentName || 'Road Maintenance').trim();
+      // 3. Derive municipal categories based on department title
+      let defaultCategories = [];
+      const lowerDept = chosenDeptName.toLowerCase();
+      if (lowerDept.includes('road')) defaultCategories = ['Road Damage', 'Pothole'];
+      else if (lowerDept.includes('sanit') || lowerDept.includes('waste')) defaultCategories = ['Garbage', 'Drainage'];
+      else if (lowerDept.includes('elect') || lowerDept.includes('light') || lowerDept.includes('power')) defaultCategories = ['Streetlight', 'Power Outage'];
+      else if (lowerDept.includes('water') || lowerDept.includes('sewer')) defaultCategories = ['Water', 'Pipeline Leakage'];
+      else if (lowerDept.includes('drain')) defaultCategories = ['Drainage', 'Waterlogging'];
+      else if (lowerDept.includes('traffic')) defaultCategories = ['Traffic', 'Traffic Signal Fault'];
+      else defaultCategories = ['Other'];
+
+      // 4. Check if department exists by name in departments collection
+      const escapedDeptName = chosenDeptName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const existingDept = await Department.findOne({
-        $or: [
-          { email: normalizedEmail },
-          { name: (departmentName || name).trim() }
-        ]
+        name: new RegExp(`^${escapedDeptName}$`, 'i')
       });
 
-      if (existingDept) {
-        existingDept.password = password;
+      if (existingDept && (
+        !existingDept.email ||
+        existingDept.email.includes('@smartcivic.gov.in') ||
+        existingDept.email === normalizedEmail
+      )) {
+        // Claim seeded department: set head to registered name, email to registered email
+        existingDept.head = name.trim();
         existingDept.email = normalizedEmail;
+        existingDept.password = password;
+        existingDept.phone = (phone || existingDept.phone || '').trim();
         existingDept.role = 'department';
+        existingDept.status = 'Active';
+        if (!existingDept.categories || existingDept.categories.length === 0) {
+          existingDept.categories = defaultCategories;
+        }
         await existingDept.save();
         newAccount = existingDept;
       } else {
-        const deptCode = (name.substring(0, 4) || 'DEPT').toUpperCase();
+        // Create new department account ensuring unique name if collision occurs
+        let finalDeptName = chosenDeptName;
+        const nameConflict = await Department.findOne({ name: finalDeptName });
+        if (nameConflict) {
+          finalDeptName = `${chosenDeptName} - ${name.trim()}`;
+        }
+
         newAccount = await Department.create({
           departmentId: `DEPT-${Date.now().toString().slice(-4)}`,
-          name: name.trim(),
+          name: finalDeptName,
           code: deptCode,
           email: normalizedEmail,
           phone: (phone || '').trim(),
           password,
           role: 'department',
           status: 'Active',
-          head: name.trim()
+          head: name.trim(),
+          categories: defaultCategories
         });
       }
     } else {
@@ -464,6 +510,7 @@ export const googleAuth = async (req, res, next) => {
       if (existingDept) {
         existingDept.googleId = googleSub;
         existingDept.authProvider = 'google';
+        existingDept.head = googleName;
         if (googlePicture && !existingDept.avatar) existingDept.avatar = googlePicture;
         existingDept.lastActive = new Date();
         await existingDept.save({ validateBeforeSave: false });

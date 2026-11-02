@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { Eye, EyeOff, UserPlus, AlertCircle, CheckCircle2, ShieldCheck, MapPin, Phone, Mail, User, Lock } from 'lucide-react';
 import Card from '../../components/Card';
 import Input from '../../components/Input';
@@ -27,7 +27,8 @@ const DEPARTMENT_CHOICES = [
   { value: 'Electricity', label: 'Electrical & Public Lighting' },
   { value: 'Water Supply', label: 'Water Supply & Sewerage Board' },
   { value: 'Drainage', label: 'Stormwater & Drainage Division' },
-  { value: 'Traffic Management', label: 'Traffic Control & Safety Bureau' }
+  { value: 'Traffic Management', label: 'Traffic Control & Safety Bureau' },
+  { value: 'Other', label: 'Other / Custom Municipal Department' }
 ];
 
 const ROLES = [
@@ -37,15 +38,20 @@ const ROLES = [
 
 const Register = () => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
   const { registerUser } = useAuth();
+
+  const queryRole = searchParams.get('role') || location.state?.role || 'citizen';
 
   const [formData, setFormData] = useState({
     name: '',
     email: '',
     phone: '',
     area: 'City Center',
-    role: 'citizen',
+    role: queryRole,
     departmentName: 'Road Maintenance',
+    customDepartmentName: '',
     password: '',
     confirmPassword: ''
   });
@@ -97,6 +103,10 @@ const Register = () => {
       errors.confirmPassword = 'Passwords do not match';
     }
 
+    if (formData.role === 'department' && formData.departmentName === 'Other' && !formData.customDepartmentName?.trim()) {
+      errors.customDepartmentName = 'Please enter your custom department name';
+    }
+
     setFieldErrors(errors);
     return Object.keys(errors).length === 0;
   };
@@ -114,13 +124,19 @@ const Register = () => {
     setLoading(true);
 
     try {
+      const resolvedDeptName = formData.role === 'department'
+        ? (formData.departmentName === 'Other'
+            ? (formData.customDepartmentName.trim() || formData.name.trim())
+            : (formData.departmentName || 'Road Maintenance'))
+        : undefined;
+
       const payload = {
         name: formData.name.trim(),
         email: formData.email.trim().toLowerCase(),
         phone: formData.phone.trim(),
         area: formData.area,
         role: formData.role,
-        departmentName: formData.role === 'department' ? (formData.departmentName || 'Road Maintenance') : undefined,
+        departmentName: resolvedDeptName,
         password: formData.password
       };
 
@@ -204,14 +220,14 @@ const Register = () => {
         )}
 
         <form onSubmit={handleRegister}>
-          {/* Full Name */}
+          {/* Full Name / Staff Name */}
           <Input
-            label="Full Name *"
+            label={formData.role === 'department' ? "Officer / Staff Full Name *" : "Full Name *"}
             id="name"
             type="text"
             value={formData.name}
             onChange={handleChange}
-            placeholder="e.g. Ananya Sen"
+            placeholder={formData.role === 'department' ? "e.g. Dr. Anita Roy or Rajesh Verma" : "e.g. Ananya Sen"}
             error={fieldErrors.name}
             required
           />
@@ -276,6 +292,20 @@ const Register = () => {
                 options={DEPARTMENT_CHOICES}
                 required
               />
+              {formData.departmentName === 'Other' && (
+                <div style={{ marginTop: '0.75rem' }}>
+                  <Input
+                    label="Custom Department Name *"
+                    id="customDepartmentName"
+                    type="text"
+                    value={formData.customDepartmentName}
+                    onChange={handleChange}
+                    placeholder="e.g. Health & Sanitation Directorate"
+                    error={fieldErrors.customDepartmentName}
+                    required
+                  />
+                </div>
+              )}
             </div>
           )}
 

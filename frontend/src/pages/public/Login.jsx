@@ -402,7 +402,7 @@ const Login = () => {
         </div>
 
         <p style={{ textAlign: 'center', marginTop: '1.5rem', fontSize: '0.95rem' }}>
-          Don't have an account? <Link to="/register" state={{ from: redirectFrom, message: redirectMessage }} style={{ color: 'var(--primary)', textDecoration: 'none', fontWeight: '500' }}>Register here</Link>
+          Don't have an account? <Link to={queryRole ? `/register?role=${queryRole}` : "/register"} state={{ from: redirectFrom, message: redirectMessage, role: queryRole }} style={{ color: 'var(--primary)', textDecoration: 'none', fontWeight: '500' }}>Register here</Link>
         </p>
       </Card>
     </div>

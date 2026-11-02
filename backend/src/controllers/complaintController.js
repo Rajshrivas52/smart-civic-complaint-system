@@ -425,14 +425,26 @@ export const getComplaints = async (req, res, next) => {
     if (role === 'citizen') {
       filter.citizen = user._id;
     } else if (role === 'department') {
-      const deptTitle = user.departmentName || user.name || '';
+      const deptTitle = (user.departmentName || user.name || '').trim();
+      const baseTitle = deptTitle.split(/[-(]/)[0].trim();
       const deptConditions = [
-        { department: user._id },
-        { departmentName: new RegExp(`^${escapeRegex(deptTitle)}$`, 'i') },
-        { departmentName: new RegExp(escapeRegex(deptTitle.split(' ')[0]), 'i') }
+        { department: user._id }
       ];
+      if (user.department) {
+        deptConditions.push({ department: user.department });
+      }
+      if (baseTitle) {
+        deptConditions.push({ departmentName: new RegExp(`^${escapeRegex(baseTitle)}$`, 'i') });
+        const firstWord = baseTitle.split(/[\s&]+/)[0];
+        if (firstWord && firstWord.length >= 4) {
+          deptConditions.push({ departmentName: new RegExp(escapeRegex(firstWord), 'i') });
+        }
+      }
       if (user.categories && Array.isArray(user.categories) && user.categories.length > 0) {
         deptConditions.push({ category: { $in: user.categories } });
+      }
+      if (user.head) {
+        deptConditions.push({ assignedStaff: new RegExp(escapeRegex(user.head), 'i') });
       }
       filter.$or = deptConditions;
     }

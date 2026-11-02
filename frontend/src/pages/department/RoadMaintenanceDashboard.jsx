@@ -143,7 +143,22 @@ const RoadMaintenanceDashboard = () => {
 
   // Selected Department ID State (detects logged-in user's department)
   const [selectedDeptId, setSelectedDeptId] = useState(() => resolveDeptId(user));
-  const activeDepartment = useMemo(() => getDepartmentById(selectedDeptId), [selectedDeptId]);
+  const activeDepartment = useMemo(() => {
+    const base = getDepartmentById(selectedDeptId);
+    if (user && user.role === 'department') {
+      const deptName = user.departmentName || base.name;
+      return {
+        ...base,
+        name: deptName,
+        shortName: deptName.includes('&') ? deptName.split('&')[0].trim() : (deptName.split(' - ')[0].trim()),
+        code: user.departmentCode || base.code,
+        staffName: user.name || base.staffName,
+        staffRole: user.departmentName ? `${user.departmentName} Officer` : base.staffRole,
+        categories: (user.categories && user.categories.length > 0) ? user.categories : base.categories
+      };
+    }
+    return base;
+  }, [selectedDeptId, user]);
 
   // Sync department when user changes or logs in
   React.useEffect(() => {
@@ -269,16 +284,18 @@ const RoadMaintenanceDashboard = () => {
     const loadDeptComplaints = async () => {
       try {
         const res = await getComplaints({ limit: 50 });
-        if (isMounted && res.success && Array.isArray(res.data) && res.data.length > 0) {
+        if (isMounted && res.success && Array.isArray(res.data)) {
           const deptCats = (activeDepartment.categories || []).map(c => c.toLowerCase());
           const deptNameLower = (activeDepartment.name || '').toLowerCase();
           const deptShortLower = (activeDepartment.shortName || '').toLowerCase();
 
-          // Filter complaints for this active department
+          // Filter complaints strictly for this active department
           const matching = res.data.filter(item => {
             const catLower = (item.category || '').toLowerCase();
             const dNameLower = (item.departmentName || '').toLowerCase();
+            const matchesId = item.department && user?.department && item.department.toString() === user.department.toString();
             return (
+              matchesId ||
               deptCats.some(c => catLower.includes(c) || c.includes(catLower)) ||
               dNameLower.includes(deptShortLower) ||
               deptShortLower.includes(dNameLower) ||
@@ -314,6 +331,9 @@ const RoadMaintenanceDashboard = () => {
               })) || []
             }));
             setComplaints(mapped);
+          } else {
+            // Show department-specific mock complaints when no backend records match
+            setComplaints(getDepartmentMockComplaints(activeDepartment));
           }
         }
       } catch (err) {
@@ -323,7 +343,7 @@ const RoadMaintenanceDashboard = () => {
 
     loadDeptComplaints();
     return () => { isMounted = false; };
-  }, [activeDepartment, user]);
+  }, [activeDepartment, selectedDeptId, user]);
 
   // Status Update Handler (Updates React state & persists to backend)
   const handleSaveStatusUpdate = async (updatedPayload) => {
@@ -419,29 +439,13 @@ const RoadMaintenanceDashboard = () => {
       {/* DEPARTMENT HEADER COMPONENT */}
       <DepartmentHeader 
         department={activeDepartment}
-        onSelectDepartment={(deptId) => setSelectedDeptId(deptId)}
+        onSelectDepartment={(deptId) => {
+          if (user?.role !== 'department') {
+            setSelectedDeptId(deptId);
+          }
+        }}
         unreadCount={kpis.pending}
       />
-
-      {/* PREVIEW STATE FOR NON-ROAD DEPARTMENTS */}
-      {selectedDeptId !== 'road-maintenance' ? (
-        <div className="dept-coming-soon-card animate-fade-in">
-          <div className="coming-soon-badge">
-            <Building2 size={24} />
-          </div>
-          <h2>{activeDepartment.name} Module</h2>
-          <p>
-            The dedicated dashboard interface for <strong>{activeDepartment.name}</strong> ({activeDepartment.code}) is under initialization for upcoming sprint release.
-          </p>
-          <p className="sub-note">
-            Currently, the <strong>Road Maintenance Department</strong> dashboard is active with live complaint workflows, SLA monitoring, and queue management.
-          </p>
-          <button className="btn btn-primary" onClick={() => setSelectedDeptId('road-maintenance')}>
-            Switch Back to Road Maintenance Dashboard
-          </button>
-        </div>
-      ) : (
-        <>
           {/* SUMMARY STATISTICS KPI CARDS */}
           <section className="kpi-cards-grid" aria-label="Department Summary KPIs">
             <div className="kpi-card card-hover">
@@ -515,7 +519,7 @@ const RoadMaintenanceDashboard = () => {
           <section className="categories-summary-section">
             <div className="section-title-wrap">
               <h3 className="section-title">
-                <Layers size={18} /> Road Maintenance Category Distribution
+                <Layers size={18} /> {activeDepartment.shortName || activeDepartment.name} Category Distribution
               </h3>
               <span className="text-muted-sm">Click a category card to filter complaint list</span>
             </div>
@@ -840,8 +844,6 @@ const RoadMaintenanceDashboard = () => {
               </div>
             </div>
           </div>
-        </>
-      )}
 
       {/* COMPLAINT DETAILS MODAL */}
       {selectedComplaint && (

@@ -11,7 +11,8 @@ import {
   CheckCircle2, 
   Search,
   Menu,
-  HardHat
+  HardHat,
+  Building2
 } from 'lucide-react';
 import DepartmentSelector from './DepartmentSelector';
 import './DepartmentHeader.css';
@@ -72,13 +73,31 @@ const DepartmentHeader = ({
         </div>
 
         <div className="dept-header-right">
-          {/* Department Selector Dropdown */}
-          <div className="header-dept-selector-wrap">
-            <DepartmentSelector 
-              selectedDeptId={department.id} 
-              onSelectDepartment={onSelectDepartment} 
-            />
-          </div>
+          {/* Department Selector: Admin can switch workspaces; department staff see ONLY their assigned department */}
+          {user?.role === 'admin' ? (
+            <div className="header-dept-selector-wrap">
+              <DepartmentSelector 
+                selectedDeptId={department.id} 
+                onSelectDepartment={onSelectDepartment} 
+              />
+            </div>
+          ) : (
+            <div className="dept-locked-badge" style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '6px 14px',
+              borderRadius: '20px',
+              backgroundColor: 'rgba(79, 70, 229, 0.08)',
+              color: 'var(--primary)',
+              fontSize: '0.825rem',
+              fontWeight: 600,
+              border: '1px solid rgba(79, 70, 229, 0.2)'
+            }} title="Assigned Department Workspace">
+              <Building2 size={14} />
+              <span>{department.shortName || department.name}</span>
+            </div>
+          )}
 
           {/* Date Display */}
           <div className="header-date-badge hidden-mobile">
