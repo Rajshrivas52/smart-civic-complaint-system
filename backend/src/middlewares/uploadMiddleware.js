@@ -29,7 +29,10 @@ const fileFilter = (req, file, cb) => {
 
 export const upload = multer({
   storage,
-  limits: { fileSize: 5 * 1024 * 1024 }, // 5 MB max
+  limits: { 
+    fileSize: 5 * 1024 * 1024, // 5 MB max file size
+    fieldSize: 10 * 1024 * 1024 // 10 MB max non-file field size
+  },
   fileFilter
 });
 
@@ -47,6 +50,12 @@ export const handleImageUpload = (fieldName = 'image') => {
           return res.status(400).json({
             success: false,
             message: 'Image size exceeds maximum limit of 5MB.'
+          });
+        }
+        if (err.code === 'LIMIT_FIELD_VALUE') {
+          return res.status(400).json({
+            success: false,
+            message: 'Upload error: Field value too long. Please ensure form fields do not contain raw image or oversized data.'
           });
         }
         return res.status(400).json({

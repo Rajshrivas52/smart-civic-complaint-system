@@ -14,8 +14,7 @@ export const getNotifications = async (req, res, next) => {
     const filter = {
       $or: [
         { recipient: user._id },
-        { recipientRole: role },
-        { recipientRole: 'all' }
+        { recipient: null, recipientRole: { $in: [role, 'all'] } }
       ]
     };
 
@@ -90,8 +89,7 @@ export const markAllNotificationsRead = async (req, res, next) => {
       {
         $or: [
           { recipient: user._id },
-          { recipientRole: role },
-          { recipientRole: 'all' }
+          { recipient: null, recipientRole: { $in: [role, 'all'] } }
         ],
         read: false
       },

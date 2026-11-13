@@ -91,40 +91,55 @@ const MAP_AREAS = [
 
 /**
  * Normalize and extract geographical coordinates from backend complaint objects
+ * Safely extracts actual MongoDB coordinates (location.lat/lng or latitude/longitude)
+ * Returns { lat: null, lng: null } if missing or invalid without generating fake coordinates.
  */
 const extractCoordinates = (complaint) => {
+  if (!complaint) return { lat: null, lng: null };
+
   let lat = null;
   let lng = null;
 
-  if (typeof complaint.latitude === 'number' && typeof complaint.longitude === 'number') {
-    lat = complaint.latitude;
-    lng = complaint.longitude;
-  } else if (complaint.location && typeof complaint.location.lat === 'number' && typeof complaint.location.lng === 'number') {
+  // 1. Direct location object (from MongoDB Complaint schema: { location: { lat, lng } })
+  if (complaint.location && typeof complaint.location.lat === 'number' && typeof complaint.location.lng === 'number') {
     lat = complaint.location.lat;
     lng = complaint.location.lng;
+  } else if (complaint.location && typeof complaint.location === 'object' && complaint.location.lat != null && complaint.location.lng != null) {
+    const pLat = parseFloat(complaint.location.lat);
+    const pLng = parseFloat(complaint.location.lng);
+    if (!isNaN(pLat) && !isNaN(pLng)) {
+      lat = pLat;
+      lng = pLng;
+    }
+  } else if (typeof complaint.latitude === 'number' && typeof complaint.longitude === 'number') {
+    lat = complaint.latitude;
+    lng = complaint.longitude;
+  } else if (complaint.latitude != null && complaint.longitude != null) {
+    const pLat = parseFloat(complaint.latitude);
+    const pLng = parseFloat(complaint.longitude);
+    if (!isNaN(pLat) && !isNaN(pLng)) {
+      lat = pLat;
+      lng = pLng;
+    }
   } else if (complaint.location && Array.isArray(complaint.location.coordinates) && complaint.location.coordinates.length >= 2) {
-    lng = complaint.location.coordinates[0];
-    lat = complaint.location.coordinates[1];
+    const pLng = parseFloat(complaint.location.coordinates[0]);
+    const pLat = parseFloat(complaint.location.coordinates[1]);
+    if (!isNaN(pLat) && !isNaN(pLng)) {
+      lat = pLat;
+      lng = pLng;
+    }
   }
 
-  // If coordinates are missing or out of city range, project pseudo-deterministically from ID or area
+  // Ensure lat and lng are valid numbers
   if (lat == null || lng == null || isNaN(lat) || isNaN(lng)) {
-    const seed = String(complaint.complaintId || complaint._id || complaint.id || '1000')
-      .split('')
-      .reduce((acc, char) => acc + char.charCodeAt(0), 0);
-    
-    // Spread nicely inside Gwalior bounds
-    const latSpan = GWALIOR_BOUNDS.maxLat - GWALIOR_BOUNDS.minLat;
-    const lngSpan = GWALIOR_BOUNDS.maxLng - GWALIOR_BOUNDS.minLng;
-    lat = GWALIOR_BOUNDS.minLat + (0.15 + (seed % 70) / 100) * latSpan;
-    lng = GWALIOR_BOUNDS.minLng + (0.15 + ((seed * 7) % 70) / 100) * lngSpan;
+    return { lat: null, lng: null };
   }
 
   return { lat, lng };
 };
 
 /**
- * Standardize complaint record for map rendering
+ * Standardize complaint record for map rendering using actual MongoDB values
  */
 const formatComplaintForMap = (c) => {
   const { lat, lng } = extractCoordinates(c);
@@ -149,6 +164,7 @@ const formatComplaintForMap = (c) => {
     department,
     latitude: lat,
     longitude: lng,
+    location: (lat != null && lng != null) ? { lat, lng } : (c.location || null),
     reportedDate,
     citizenName
   };
@@ -159,6 +175,8 @@ const ComplaintMap = () => {
   const mapContainerRef = useRef(null);
   const googleMapInstance = useRef(null);
   const markersRef = useRef([]);
+  const markersMapRef = useRef(new Map());
+  const infoWindowRef = useRef(null);
   const heatmapLayerRef = useRef(null);
 
   // Environment variable for Google Maps API Key
@@ -169,6 +187,9 @@ const ComplaintMap = () => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
+
+  // Location / Coordinate status feedback
+  const [locateNotice, setLocateNotice] = useState(null);
 
   // Google Maps Loading states
   const [isMapLoaded, setIsMapLoaded] = useState(false);
@@ -325,6 +346,15 @@ const ComplaintMap = () => {
     };
   }, [filteredComplaints]);
 
+  // Auto-dismiss locate notice toast after 4.5s
+  useEffect(() => {
+    if (!locateNotice) return;
+    const timer = setTimeout(() => {
+      setLocateNotice(null);
+    }, 4500);
+    return () => clearTimeout(timer);
+  }, [locateNotice]);
+
   // Reset all filters
   const handleResetFilters = () => {
     setSearchQuery('');
@@ -337,6 +367,10 @@ const ComplaintMap = () => {
     setCustomStartDate('');
     setCustomEndDate('');
     setSelectedComplaint(null);
+    setLocateNotice(null);
+    if (infoWindowRef.current) {
+      infoWindowRef.current.close();
+    }
   };
 
   const hasActiveFilters = Boolean(
@@ -351,37 +385,131 @@ const ComplaintMap = () => {
     customEndDate
   );
 
-  // Center & Select Complaint
-  const handleSelectComplaint = useCallback((complaint) => {
-    setSelectedComplaint(complaint);
+  /**
+   * Locate and highlight a complaint on the map
+   * - Uses actual MongoDB coordinates from location.lat & location.lng
+   * - Centers map and zooms to close level (17)
+   * - Highlights the marker and opens its popup/InfoWindow
+   * - Safely alerts if coordinates are missing without crashing
+   */
+  const handleLocateComplaint = useCallback((complaint) => {
+    if (!complaint) return;
 
+    // 1. Resolve coordinates from complaint.location or complaint.latitude/longitude
+    let lat = null;
+    let lng = null;
+
+    if (complaint.location && typeof complaint.location.lat === 'number' && typeof complaint.location.lng === 'number') {
+      lat = complaint.location.lat;
+      lng = complaint.location.lng;
+    } else if (complaint.latitude != null && complaint.longitude != null && !isNaN(Number(complaint.latitude)) && !isNaN(Number(complaint.longitude))) {
+      lat = Number(complaint.latitude);
+      lng = Number(complaint.longitude);
+    } else if (complaint.raw?.location && typeof complaint.raw.location.lat === 'number' && typeof complaint.raw.location.lng === 'number') {
+      lat = complaint.raw.location.lat;
+      lng = complaint.raw.location.lng;
+    } else if (complaint.raw?.latitude != null && complaint.raw?.longitude != null) {
+      lat = Number(complaint.raw.latitude);
+      lng = Number(complaint.raw.longitude);
+    }
+
+    // 2. Safely handle missing/invalid coordinates
+    if (lat == null || lng == null || isNaN(lat) || isNaN(lng)) {
+      setSelectedComplaint(complaint);
+      setLocateNotice('Location not available for this complaint.');
+      return;
+    }
+
+    setLocateNotice(null);
+
+    // 3. Mark selected complaint for visual highlight in list and open floating details popup
+    const targetComplaint = {
+      ...complaint,
+      latitude: lat,
+      longitude: lng,
+      location: { lat, lng }
+    };
+    setSelectedComplaint(targetComplaint);
+
+    // 4. Center map, set zoom level (17), find marker, highlight and open InfoWindow
     if (googleMapInstance.current && window.google?.maps) {
-      googleMapInstance.current.panTo({
-        lat: complaint.latitude,
-        lng: complaint.longitude
-      });
-      googleMapInstance.current.setZoom(15);
+      const map = googleMapInstance.current;
+      const targetLatLng = new window.google.maps.LatLng(lat, lng);
+
+      map.panTo(targetLatLng);
+      map.setZoom(17);
+
+      // Find marker belonging to this complaint
+      const marker = markersMapRef.current.get(String(complaint.id)) || 
+        (complaint.raw?._id ? markersMapRef.current.get(String(complaint.raw._id)) : null);
+
+      if (marker) {
+        // Highlight/select marker
+        marker.setZIndex(99999);
+        if (typeof marker.setAnimation === 'function') {
+          marker.setAnimation(window.google.maps.Animation.BOUNCE);
+          setTimeout(() => {
+            marker.setAnimation(null);
+          }, 1400);
+        }
+
+        // Open InfoWindow
+        if (!infoWindowRef.current) {
+          infoWindowRef.current = new window.google.maps.InfoWindow();
+        }
+
+        const priColor = complaint.priority === 'High' ? '#dc2626' : (complaint.priority === 'Medium' ? '#d97706' : '#16a34a');
+        const priBg = complaint.priority === 'High' ? '#fee2e2' : (complaint.priority === 'Medium' ? '#fef3c7' : '#dcfce7');
+
+        infoWindowRef.current.setContent(`
+          <div style="padding: 6px 4px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 250px;">
+            <div style="font-size: 11px; font-weight: 700; color: #4f46e5; margin-bottom: 2px;">${complaint.id}</div>
+            <div style="font-weight: 700; font-size: 13px; margin-bottom: 4px; color: #0f172a; line-height: 1.3;">${complaint.title}</div>
+            <div style="font-size: 11px; color: #64748b; margin-bottom: 6px;">📍 ${complaint.area}</div>
+            <div style="display: flex; gap: 4px; flex-wrap: wrap; font-size: 10px;">
+              <span style="background: #f1f5f9; color: #334155; padding: 2px 6px; border-radius: 4px; font-weight: 500;">${complaint.category}</span>
+              <span style="background: ${priBg}; color: ${priColor}; padding: 2px 6px; border-radius: 4px; font-weight: 600;">${complaint.priority}</span>
+              <span style="background: #e0f2fe; color: #0369a1; padding: 2px 6px; border-radius: 4px; font-weight: 500;">${complaint.status}</span>
+            </div>
+          </div>
+        `);
+
+        infoWindowRef.current.open({
+          anchor: marker,
+          map: map,
+          shouldFocus: false
+        });
+      }
     }
   }, []);
 
   // Recenter Map
   const handleRecenter = () => {
+    if (infoWindowRef.current) {
+      infoWindowRef.current.close();
+    }
     if (googleMapInstance.current && window.google?.maps) {
       googleMapInstance.current.panTo(GWALIOR_CENTER);
       googleMapInstance.current.setZoom(12);
-    } else {
-      setSelectedComplaint(null);
     }
+    setSelectedComplaint(null);
+    setLocateNotice(null);
   };
 
   // Fit All Markers
   const handleFitBounds = () => {
     if (googleMapInstance.current && window.google?.maps && filteredComplaints.length > 0) {
       const bounds = new window.google.maps.LatLngBounds();
+      let count = 0;
       filteredComplaints.forEach((c) => {
-        bounds.extend({ lat: c.latitude, lng: c.longitude });
+        if (c.latitude != null && c.longitude != null) {
+          bounds.extend({ lat: c.latitude, lng: c.longitude });
+          count++;
+        }
       });
-      googleMapInstance.current.fitBounds(bounds, { top: 50, right: 50, bottom: 50, left: 50 });
+      if (count > 0) {
+        googleMapInstance.current.fitBounds(bounds, { top: 50, right: 50, bottom: 50, left: 50 });
+      }
     }
   };
 
@@ -495,9 +623,12 @@ const ComplaintMap = () => {
     // Clear old markers
     markersRef.current.forEach(m => m.setMap(null));
     markersRef.current = [];
+    markersMapRef.current.clear();
 
-    // Create markers for filtered complaints
+    // Create markers for filtered complaints with valid coordinates
     filteredComplaints.forEach((complaint) => {
+      if (complaint.latitude == null || complaint.longitude == null) return;
+
       const color = complaint.priority === 'High' 
         ? '#ef4444' 
         : complaint.priority === 'Medium' 
@@ -522,16 +653,24 @@ const ComplaintMap = () => {
       });
 
       marker.addListener('click', () => {
-        handleSelectComplaint(complaint);
+        handleLocateComplaint(complaint);
       });
 
       markersRef.current.push(marker);
+      markersMapRef.current.set(String(complaint.id), marker);
+      if (complaint.raw?._id) {
+        markersMapRef.current.set(String(complaint.raw._id), marker);
+      }
     });
-  }, [isMapLoaded, filteredComplaints, handleSelectComplaint]);
+  }, [isMapLoaded, filteredComplaints, handleLocateComplaint]);
 
   // Navigate to Complaint Details
   const handleViewComplaint = (complaintId) => {
-    navigate(`/admin/complaints/${complaintId}`);
+    if (window.location.pathname.startsWith('/citizen')) {
+      navigate(`/citizen/complaints/${complaintId}`);
+    } else {
+      navigate(`/admin/complaints/${complaintId}`);
+    }
   };
 
   return (
@@ -827,6 +966,47 @@ const ComplaintMap = () => {
         {/* Left: Map Container */}
         <div className="map-canvas-container">
           
+          {/* Location Availability Notice */}
+          {locateNotice && (
+            <div style={{
+              position: 'absolute',
+              top: '1rem',
+              left: '50%',
+              transform: 'translateX(-50%)',
+              zIndex: 50,
+              backgroundColor: '#0f172a',
+              color: '#ffffff',
+              padding: '0.6rem 1.1rem',
+              borderRadius: 'var(--radius)',
+              boxShadow: '0 4px 14px rgba(0, 0, 0, 0.3)',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.6rem',
+              fontSize: '0.85rem',
+              pointerEvents: 'auto'
+            }}>
+              <AlertCircle size={16} style={{ color: '#f59e0b', flexShrink: 0 }} />
+              <span>{locateNotice}</span>
+              <button
+                type="button"
+                onClick={() => setLocateNotice(null)}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: '#94a3b8',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  padding: '2px',
+                  marginLeft: '0.25rem'
+                }}
+                aria-label="Dismiss notice"
+              >
+                <X size={14} />
+              </button>
+            </div>
+          )}
+          
           {/* Floating Controls */}
           <div className="map-floating-controls">
             <button 
@@ -937,7 +1117,9 @@ const ComplaintMap = () => {
                 </div>
 
                 {/* Plot individual complaint pins */}
-                {filteredComplaints.map((complaint) => {
+                {filteredComplaints
+                  .filter((complaint) => complaint.latitude != null && complaint.longitude != null)
+                  .map((complaint) => {
                   // Project lat/lng to percentage on GIS canvas
                   const latSpan = GWALIOR_BOUNDS.maxLat - GWALIOR_BOUNDS.minLat;
                   const lngSpan = GWALIOR_BOUNDS.maxLng - GWALIOR_BOUNDS.minLng;
@@ -961,7 +1143,7 @@ const ComplaintMap = () => {
                       key={complaint.id}
                       className={`gis-complaint-pin ${isSelected ? 'active-pin' : ''}`}
                       style={{ top: `${topPercent}%`, left: `${leftPercent}%` }}
-                      onClick={() => handleSelectComplaint(complaint)}
+                      onClick={() => handleLocateComplaint(complaint)}
                       title={`${complaint.id}: ${complaint.title} (${complaint.area})`}
                     >
                       <div className={`pin-icon-wrap ${priClass}`}>
@@ -982,7 +1164,12 @@ const ComplaintMap = () => {
                 <button 
                   type="button" 
                   className="popup-close-btn"
-                  onClick={() => setSelectedComplaint(null)}
+                  onClick={() => {
+                    setSelectedComplaint(null);
+                    if (infoWindowRef.current) {
+                      infoWindowRef.current.close();
+                    }
+                  }}
                   aria-label="Close details"
                 >
                   <X size={14} />
@@ -1021,6 +1208,14 @@ const ComplaintMap = () => {
                   <span className="popup-meta-label">Department</span>
                   <span>{selectedComplaint.department}</span>
                 </div>
+                {selectedComplaint.latitude != null && selectedComplaint.longitude != null && (
+                  <div className="popup-meta-item" style={{ gridColumn: 'span 2' }}>
+                    <span className="popup-meta-label">Coordinates</span>
+                    <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                      {Number(selectedComplaint.latitude).toFixed(4)}°N, {Number(selectedComplaint.longitude).toFixed(4)}°E
+                    </span>
+                  </div>
+                )}
               </div>
 
               <button 
@@ -1078,7 +1273,15 @@ const ComplaintMap = () => {
                   <article
                     key={complaint.id}
                     className={`map-complaint-item ${isSelected ? 'selected-item' : ''}`}
-                    onClick={() => handleSelectComplaint(complaint)}
+                    onClick={() => handleLocateComplaint(complaint)}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        handleLocateComplaint(complaint);
+                      }
+                    }}
                   >
                     <div className="item-top-row">
                       <span className="item-id">{complaint.id}</span>
@@ -1101,9 +1304,29 @@ const ComplaintMap = () => {
 
                     <div className="item-dept-row">
                       <span>{complaint.department}</span>
-                      <span style={{ display: 'flex', alignItems: 'center', gap: '0.2rem', color: 'var(--primary)', fontWeight: 600 }}>
+                      <button
+                        type="button"
+                        className="item-locate-btn"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleLocateComplaint(complaint);
+                        }}
+                        title={`Locate ${complaint.id} on map`}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '0.2rem',
+                          color: isSelected ? 'var(--primary-dark, #3730a3)' : 'var(--primary)',
+                          fontWeight: 600,
+                          background: 'none',
+                          border: 'none',
+                          cursor: 'pointer',
+                          padding: '2px 4px',
+                          fontSize: 'inherit'
+                        }}
+                      >
                         Locate <ChevronRight size={13} />
-                      </span>
+                      </button>
                     </div>
                   </article>
                 );
