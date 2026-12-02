@@ -76,8 +76,12 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use(mongoSanitize());
 app.use(hpp());
 
-// 6. Static Assets (Uploads)
-app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
+// 6. Static Assets (Uploads) with security settings
+app.use('/uploads', express.static(path.join(__dirname, '../uploads'), {
+  dotfiles: 'ignore',
+  index: false,
+  maxAge: '1d'
+}));
 
 // 7. Health Check Endpoint
 app.get('/api/health', (req, res) => {

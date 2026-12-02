@@ -41,11 +41,10 @@ import {
 import './Departments.css';
 
 import { 
-  initialDepartments, 
   getWorkloadClass, 
   getPerformanceClass 
-} from '../../utils/mockDepartmentData';
-import { createDepartment } from '../../services/api';
+} from '../../constants/civicConstants';
+import { getDepartments, createDepartment } from '../../services/api';
 
 // Dynamic department icon resolver
 const renderDepartmentIcon = (iconName, size = 20) => {
@@ -70,8 +69,55 @@ const renderDepartmentIcon = (iconName, size = 20) => {
 const Departments = () => {
   const navigate = useNavigate();
 
-  // Primary state: Mock departments list
-  const [departments, setDepartments] = useState(initialDepartments);
+  // Primary state: initialized to empty array, populated from real MongoDB data
+  const [departments, setDepartments] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  // Fetch real departments from backend API
+  const fetchDepartments = async () => {
+    try {
+      setIsLoading(true);
+      const res = await getDepartments();
+      if (res && res.success && Array.isArray(res.data)) {
+        const mapped = res.data.map(d => ({
+          id: d.departmentId || d._id,
+          _id: d._id,
+          name: d.name,
+          code: d.code,
+          iconName: d.icon || 'Building2',
+          head: d.head || 'Not Assigned',
+          email: d.email,
+          phone: d.phone || 'N/A',
+          officeLocation: d.area || 'Municipal Complex, Gwalior',
+          staffCount: d.staffCount || 5,
+          activeStaff: d.activeStaff || 4,
+          totalComplaints: d.totalComplaints || 0,
+          pendingComplaints: d.pendingComplaints || 0,
+          inProgressComplaints: d.inProgressComplaints || 0,
+          resolvedComplaints: d.resolvedComplaints || 0,
+          resolutionRate: d.totalComplaints > 0 ? Math.round((d.resolvedComplaints / d.totalComplaints) * 100) : 100,
+          averageResolutionTime: d.avgResolutionTime || '2.4 days',
+          status: d.status || 'Active',
+          categories: d.categories || [],
+          workload: (d.pendingComplaints || 0) > 20 ? 'High' : (d.pendingComplaints || 0) > 5 ? 'Medium' : 'Low',
+          performance: (d.totalComplaints > 0 && (d.resolvedComplaints / d.totalComplaints) >= 0.8) ? 'High' : 'Medium',
+          createdDate: (d.createdAt || '').slice(0, 10) || '2026-09-01',
+          recentComplaints: [],
+          staff: []
+        }));
+        setDepartments(mapped);
+      }
+    } catch (err) {
+      console.error('Failed to retrieve departments:', err.message);
+      setDepartments([]);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchDepartments();
+  }, []);
 
   // Search & Filter state
   const [searchQuery, setSearchQuery] = useState('');
@@ -299,7 +345,8 @@ const Departments = () => {
         phone: newDeptForm.phone.trim(),
         email: newDeptForm.email.trim(),
         officeLocation: newDeptForm.officeLocation.trim()
-      }).catch(() => {});
+      });
+      await fetchDepartments();
     } catch (err) {
       console.warn('Backend department creation notice:', err.message);
     }

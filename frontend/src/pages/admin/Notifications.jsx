@@ -34,9 +34,9 @@ import {
 import './Notifications.css';
 
 import { 
-  initialNotifications, 
   getDateGroup 
-} from '../../utils/mockNotificationData';
+} from '../../constants/civicConstants';
+import { getNotifications, markNotificationRead, markAllNotificationsRead } from '../../services/api';
 
 // Render type-specific icon
 const renderTypeIcon = (type, size = 18) => {
@@ -57,8 +57,46 @@ const renderTypeIcon = (type, size = 18) => {
 const Notifications = () => {
   const navigate = useNavigate();
 
-  // Primary state: Mock notifications list
-  const [notifications, setNotifications] = useState(initialNotifications);
+  // Primary state: initialized to empty array, populated from real backend API
+  const [notifications, setNotifications] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  // Fetch real notifications from backend API
+  const fetchAdminNotifications = async () => {
+    try {
+      setIsLoading(true);
+      const res = await getNotifications({ limit: 100 });
+      if (res && res.success && Array.isArray(res.data)) {
+        const mapped = res.data.map(item => ({
+          id: item.notificationId || item._id,
+          _id: item._id,
+          title: item.title,
+          message: item.message || item.description || '',
+          description: item.message || item.description || '',
+          type: (item.type || 'complaint').toLowerCase(),
+          category: item.category || 'Complaint Updates',
+          priority: item.priority || 'Medium',
+          read: Boolean(item.read),
+          timestamp: item.createdAt || new Date().toISOString(),
+          dateString: (item.createdAt || '').slice(0, 10),
+          timeAgo: 'Recently',
+          sender: item.sender || 'Municipal System',
+          relatedId: item.relatedId || null,
+          actionUrl: item.relatedId ? `/admin/complaints/${item.relatedId}` : null
+        }));
+        setNotifications(mapped);
+      }
+    } catch (err) {
+      console.error('Failed to load notifications from backend:', err.message);
+      setNotifications([]);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchAdminNotifications();
+  }, []);
 
   // Active Tab: 'All' | 'Unread' | 'Complaints' | 'Departments' | 'Users' | 'System'
   const [activeTab, setActiveTab] = useState('All');
@@ -252,13 +290,26 @@ const Notifications = () => {
   };
 
   // Mark all notifications as read
-  const handleMarkAllAsRead = () => {
+  const handleMarkAllAsRead = async () => {
+    try {
+      await markAllNotificationsRead().catch(() => {});
+    } catch (e) {
+      console.warn('Backend markAllNotificationsRead notice:', e.message);
+    }
     setNotifications(prev => prev.map(n => ({ ...n, read: true })));
     setSelectedIds(new Set());
   };
 
   // Toggle Read / Unread single item
-  const handleToggleRead = (id) => {
+  const handleToggleRead = async (id) => {
+    const target = notifications.find(n => n.id === id);
+    if (target && !target.read) {
+      try {
+        await markNotificationRead(target._id || id).catch(() => {});
+      } catch (e) {
+        console.warn('Backend markNotificationRead notice:', e.message);
+      }
+    }
     setNotifications(prev => prev.map(n => {
       if (n.id === id) {
         return { ...n, read: !n.read };

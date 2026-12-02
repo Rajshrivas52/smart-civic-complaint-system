@@ -25,7 +25,7 @@ const MainLayout = () => {
       <nav className="navbar">
         <div className="logo cursor-pointer" onClick={() => navigate('/')}>
           <ShieldAlert size={24} color="var(--primary)" />
-          <span>CivicConnect</span>
+          <span>Smart Civic</span>
         </div>
         <div className="nav-links">
           <Link to="/"><Home size={18}/> Home</Link>

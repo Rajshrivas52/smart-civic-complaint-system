@@ -51,10 +51,10 @@ const Landing = () => {
       }}>
         <div style={{ position: 'relative', zIndex: 2 }}>
           <h1 style={{ fontSize: '3.5rem', color: 'white', marginBottom: '1.5rem', fontWeight: '700' }}>
-            Empowering Citizens.<br />Smarter Cities.
+            Civic Issue Reporting &<br />Resolution Tracking
           </h1>
           <p style={{ fontSize: '1.25rem', color: 'rgba(255,255,255,0.9)', maxWidth: '700px', margin: '0 auto 2.5rem auto' }}>
-            An AI-enabled civic complaint management system that categorizes, prioritizes, and routes public issues to the right department for faster resolution.
+            A civic issue management platform connecting citizens directly with municipal departments for transparent issue reporting, automated triage, and verified resolution.
           </p>
           <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center', flexWrap: 'wrap' }}>
             <Button 
@@ -93,8 +93,8 @@ const Landing = () => {
             <div style={{ backgroundColor: 'var(--warning-bg)', width: '64px', height: '64px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.5rem auto' }}>
               <Zap size={32} color="var(--warning)" />
             </div>
-            <h3>2. AI Analysis</h3>
-            <p style={{ color: 'var(--text-muted)', marginTop: '0.5rem' }}>Our AI predicts the category and priority, instantly routing it to the right department.</p>
+            <h3>2. Automated Routing</h3>
+            <p style={{ color: 'var(--text-muted)', marginTop: '0.5rem' }}>System classifies issue category and priority, routing the complaint directly to the responsible municipal department.</p>
           </Card>
           
           <Card hoverable className="items-center" style={{ textAlign: 'center', padding: '2rem' }}>

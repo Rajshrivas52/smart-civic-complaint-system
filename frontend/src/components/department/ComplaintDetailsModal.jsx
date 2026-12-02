@@ -131,8 +131,8 @@ const ComplaintDetailsModal = ({ complaint, onClose, onOpenStatusModal }) => {
                 </div>
               )}
               <div className="image-ai-overlay">
-                <Sparkles size={14} />
-                <span>CivicAI Computer Vision Verified: {complaint.category} detected (94.2% Confidence)</span>
+                <FileText size={14} />
+                <span>Citizen Evidence Photo: {complaint.category || 'General'}</span>
               </div>
             </div>
           </div>

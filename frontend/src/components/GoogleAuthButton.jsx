@@ -176,7 +176,7 @@ const GoogleAuthButton = ({ onSuccess, onError, text = 'continue_with', role }) 
 
       {loading && (
         <p style={{ fontSize: '0.82rem', color: 'var(--primary)', marginTop: '0.5rem', textAlign: 'center' }}>
-          Verifying Google account with CivicAI...
+          Verifying Google account with Smart Civic...
         </p>
       )}
 

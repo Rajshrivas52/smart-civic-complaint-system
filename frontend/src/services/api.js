@@ -234,8 +234,15 @@ export const getAllComplaints = async () => {
   });
 };
 
-export const getMyComplaints = async () => {
-  return apiRequest('/complaints/my');
+export const getMyComplaints = async (params = {}) => {
+  const query = new URLSearchParams();
+  Object.entries(params).forEach(([key, val]) => {
+    if (val !== undefined && val !== null && val !== '') {
+      query.append(key, val);
+    }
+  });
+  const queryString = query.toString();
+  return apiRequest(`/complaints/my${queryString ? `?${queryString}` : ''}`);
 };
 
 export const getComplaintStats = async () => {

@@ -14,6 +14,19 @@ export const errorHandler = (err, req, res, next) => {
   let statusCode = res.statusCode === 200 ? 500 : res.statusCode;
   let message = err.message || 'Internal Server Error';
 
+  // Handle Mongoose invalid ObjectId (CastError)
+  if (err.name === 'CastError') {
+    statusCode = 400;
+    message = `Invalid resource identifier format: '${err.value}'.`;
+  }
+
+  // Handle Mongoose validation errors
+  if (err.name === 'ValidationError') {
+    statusCode = 400;
+    const errorDetails = Object.values(err.errors || {}).map(e => e.message).join(', ');
+    message = `Validation Error: ${errorDetails || err.message}`;
+  }
+
   // Handle Mongoose duplicate key error (E11000)
   if (err.code === 11000) {
     statusCode = 409;

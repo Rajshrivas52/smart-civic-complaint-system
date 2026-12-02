@@ -223,14 +223,14 @@ const ComplaintDetails = () => {
         )}
       </Card>
 
-      {/* AI Intelligence & Automated Triage Card */}
+      {/* Automated Issue Classification Card */}
       {complaint.aiAnalysis && (
         <Card style={{ padding: '1.5rem 2rem', marginBottom: '1.5rem', border: '1px solid #c7d2fe', background: 'linear-gradient(135deg, #f8faff 0%, #eef2ff 100%)' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <Sparkles size={20} color="#4f46e5" />
               <h3 style={{ fontSize: '1.05rem', fontWeight: '700', color: '#312e81', margin: 0 }}>
-                AI Intelligence & Automated Triage
+                Automated Issue Classification
               </h3>
             </div>
             <span style={{
@@ -244,7 +244,7 @@ const ComplaintDetails = () => {
               alignItems: 'center',
               gap: '0.3rem'
             }}>
-              <CheckCircle2 size={13} color="#4338ca" /> NLP Model Verified
+              <CheckCircle2 size={13} color="#4338ca" /> Model Classification
             </span>
           </div>
 
@@ -263,7 +263,7 @@ const ComplaintDetails = () => {
                 Model Confidence
               </div>
               <div style={{ fontSize: '1rem', fontWeight: '700', color: '#1e1b4b' }}>
-                {complaint.aiAnalysis.confidence ? `${Math.round(complaint.aiAnalysis.confidence * 100)}%` : '92%'}
+                {complaint.aiAnalysis.confidence != null ? `${Math.round(complaint.aiAnalysis.confidence * 100)}%` : 'N/A'}
               </div>
             </div>
 

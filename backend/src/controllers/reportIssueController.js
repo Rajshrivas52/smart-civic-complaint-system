@@ -79,15 +79,17 @@ const findTargetDepartment = async (category) => {
  */
 const generateReportId = async () => {
   const currentYear = new Date().getFullYear();
-  const count = await ReportIssue.countDocuments();
+  const count = Math.max(await ReportIssue.countDocuments(), await Complaint.countDocuments());
   let sequenceNumber = count + 1;
   let candidateId = `SC-${currentYear}-${String(sequenceNumber).padStart(4, '0')}`;
 
-  let exists = await ReportIssue.findOne({ reportId: candidateId });
+  let exists = (await ReportIssue.findOne({ $or: [{ reportId: candidateId }, { complaintId: candidateId }] })) ||
+               (await Complaint.findOne({ complaintId: candidateId }));
   while (exists) {
     sequenceNumber++;
     candidateId = `SC-${currentYear}-${String(sequenceNumber).padStart(4, '0')}`;
-    exists = await ReportIssue.findOne({ reportId: candidateId });
+    exists = (await ReportIssue.findOne({ $or: [{ reportId: candidateId }, { complaintId: candidateId }] })) ||
+             (await Complaint.findOne({ complaintId: candidateId }));
   }
 
   return candidateId;
@@ -343,6 +345,12 @@ export const getReportIssues = async (req, res, next) => {
     // Scope by citizen if caller is a citizen
     if (req.user && req.user.role === 'citizen') {
       query.citizen = req.user._id;
+    } else if (req.user && req.user.role === 'department') {
+      const deptName = req.user.name || req.user.departmentName;
+      query.$or = [
+        { department: req.user._id },
+        ...(deptName ? [{ departmentName: new RegExp(deptName.split(' ')[0], 'i') }] : [])
+      ];
     }
 
     const pageNum = parseInt(page, 10) || 1;
@@ -374,11 +382,25 @@ export const getReportIssues = async (req, res, next) => {
  */
 export const getMyReportIssues = async (req, res, next) => {
   try {
-    const reports = await ReportIssue.find({ citizen: req.user._id }).sort({ createdAt: -1 });
+    const { limit = 50, page = 1 } = req.query;
+    const parsedLimit = Math.min(Math.max(parseInt(limit, 10) || 50, 1), 100);
+    const parsedPage = Math.max(parseInt(page, 10) || 1, 1);
+    const skip = (parsedPage - 1) * parsedLimit;
+
+    const [reports, total] = await Promise.all([
+      ReportIssue.find({ citizen: req.user._id })
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(parsedLimit),
+      ReportIssue.countDocuments({ citizen: req.user._id })
+    ]);
 
     res.status(200).json({
       success: true,
       count: reports.length,
+      total,
+      totalPages: Math.ceil(total / parsedLimit) || 1,
+      currentPage: parsedPage,
       data: reports
     });
   } catch (error) {
@@ -408,6 +430,18 @@ export const getReportIssueById = async (req, res, next) => {
         success: false,
         message: `Reported issue with ID '${id}' was not found in the database.`
       });
+    }
+
+    // Role-based authorization check to prevent IDOR
+    const user = req.user;
+    if (user && user.role === 'citizen') {
+      const citizenId = report.citizen ? report.citizen.toString() : '';
+      if (citizenId !== user._id.toString()) {
+        return res.status(403).json({
+          success: false,
+          message: 'Access denied: You do not have permission to view this issue report.'
+        });
+      }
     }
 
     res.status(200).json({

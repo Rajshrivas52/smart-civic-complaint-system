@@ -35,14 +35,13 @@ import {
 import './Users.css';
 
 import { 
-  initialUsers, 
-  USER_ROLES, 
-  USER_STATUSES, 
-  USER_DEPARTMENTS, 
-  USER_AREAS, 
+  USER_ROLES_FILTER as USER_ROLES, 
+  USER_STATUSES_FILTER as USER_STATUSES, 
+  USER_DEPARTMENTS_FILTER as USER_DEPARTMENTS, 
+  USER_AREAS_FILTER as USER_AREAS, 
   REGISTRATION_PERIODS 
-} from '../../utils/mockUserData';
-import { createUser } from '../../services/api';
+} from '../../constants/civicConstants';
+import { getUsers, createUser } from '../../services/api';
 
 // Avatar background color palette based on user name
 const AVATAR_COLORS = [
@@ -123,8 +122,45 @@ export const StatusBadge = ({ status }) => {
 const Users = () => {
   const navigate = useNavigate();
 
-  // Primary state: Mock users list
-  const [users, setUsers] = useState(initialUsers);
+  // Primary state: initialized to empty array, populated from real MongoDB data
+  const [users, setUsers] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  // Fetch real users from backend API
+  const fetchUsers = async () => {
+    try {
+      setIsLoading(true);
+      const res = await getUsers();
+      if (res && res.success && Array.isArray(res.data)) {
+        const mapped = res.data.map(u => ({
+          id: u.userId || u._id,
+          _id: u._id,
+          name: u.name,
+          email: u.email,
+          phone: u.phone || 'N/A',
+          role: u.role === 'admin' ? 'Admin' : (u.role === 'department' ? 'Department Staff' : 'Citizen'),
+          status: u.status || 'Active',
+          department: u.departmentName || (u.role === 'department' ? u.name : '—'),
+          area: u.area || 'City Center',
+          complaintsCount: u.complaintCount || 0,
+          registeredDate: (u.createdAt || '').slice(0, 10) || '2026-09-01',
+          lastActive: 'Recently',
+          avatarUrl: u.avatar || null,
+          activity: []
+        }));
+        setUsers(mapped);
+      }
+    } catch (err) {
+      console.error('Failed to load users from backend:', err.message);
+      setUsers([]);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchUsers();
+  }, []);
 
   // Search & Filter state
   const [searchQuery, setSearchQuery] = useState('');
@@ -411,7 +447,8 @@ const Users = () => {
         phone: newUserForm.phone.trim(),
         role: newUserForm.role === 'System Administrator' ? 'admin' : (newUserForm.role === 'Department Staff' ? 'department' : 'citizen'),
         area: newUserForm.area
-      }).catch(() => {});
+      });
+      await fetchUsers();
     } catch (err) {
       console.warn('Backend user creation notice:', err.message);
     }

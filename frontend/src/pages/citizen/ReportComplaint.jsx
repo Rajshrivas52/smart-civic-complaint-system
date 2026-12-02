@@ -17,7 +17,7 @@ import Card from '../../components/Card';
 import Input from '../../components/Input';
 import Select from '../../components/Select';
 import Button from '../../components/Button';
-import { mockCategories } from '../../utils/mockData';
+import { COMPLAINT_CATEGORIES } from '../../constants/civicConstants';
 import { createReportIssue, createComplaint } from '../../services/api';
 
 // Municipal Geographic Constants
@@ -746,7 +746,7 @@ const ReportComplaint = () => {
             <Select 
               label="Category (AI can also auto-classify)" 
               id="category"
-              options={mockCategories}
+              options={COMPLAINT_CATEGORIES}
               value={formData.category}
               onChange={(e) => handleInputChange('category', e.target.value)}
             />

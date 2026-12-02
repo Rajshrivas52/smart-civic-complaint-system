@@ -25,372 +25,12 @@ import {
   Inbox
 } from 'lucide-react';
 import { getMyComplaints, submitComplaintFeedback } from '../../services/api';
+import { COMPLAINT_CATEGORIES, COMPLAINT_STATUSES, COMPLAINT_PRIORITIES } from '../../constants/civicConstants';
 import './MyComplaints.css';
 
-// ============================================================================
-// REALISTIC MOCK DATA (14 complaints in Gwalior region, matching 2026 timeline)
-// ============================================================================
-const INITIAL_COMPLAINTS = [
-  {
-    id: "SC-2026-0012",
-    title: "Large pothole near City Center",
-    category: "Roads & Potholes",
-    location: "City Center, Gwalior",
-    submittedDate: "2026-09-08",
-    priority: "High",
-    status: "In Progress",
-    department: "Road Maintenance",
-    description: "Large pothole causing severe difficulty for two-wheelers and buses near the primary traffic intersection.",
-    image: "https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?auto=format&fit=crop&q=80&w=600",
-    latitude: 26.2183,
-    longitude: 78.1828,
-    timeline: [
-      { title: "Complaint Submitted", date: "2026-09-08 10:15 AM", note: "Reported via citizen portal" },
-      { title: "Under Review", date: "2026-09-08 02:30 PM", note: "Verified by municipal control room" },
-      { title: "Assigned to Department", date: "2026-09-09 09:00 AM", note: "Assigned to Road Maintenance Division" },
-      { title: "Work in Progress", date: "2026-09-09 01:45 PM", note: "Paving crew dispatched with cold-mix asphalt" },
-      { title: "Resolved", date: null, note: "Pending final resurfacing inspection" }
-    ],
-    resolution: null,
-    resolvedDate: null
-  },
-  {
-    id: "SC-2026-0014",
-    title: "Overflowing community garbage container",
-    category: "Garbage & Sanitation",
-    location: "Maharaj Bada, Lashkar, Gwalior",
-    submittedDate: "2026-09-09",
-    priority: "Critical",
-    status: "Pending",
-    department: "Sanitation & Waste",
-    description: "Solid waste dump overflowing into the pedestrian footpath, attracting stray cattle and spreading foul odor across the market.",
-    image: "https://images.unsplash.com/photo-1532996122724-e3c354a0b15b?auto=format&fit=crop&q=80&w=600",
-    latitude: 26.2052,
-    longitude: 78.1610,
-    timeline: [
-      { title: "Complaint Submitted", date: "2026-09-09 08:30 AM", note: "Reported with photo verification" },
-      { title: "Under Review", date: "2026-09-09 11:00 AM", note: "In verification queue at Central Ward Office" },
-      { title: "Assigned to Department", date: null, note: "Awaiting sanitation supervisor allocation" },
-      { title: "Work in Progress", date: null, note: "Pending compactor truck scheduling" },
-      { title: "Resolved", date: null, note: "Pending waste clearance and chemical wash" }
-    ],
-    resolution: null,
-    resolvedDate: null
-  },
-  {
-    id: "SC-2026-0011",
-    title: "Broken streetlights along main avenue",
-    category: "Streetlight",
-    location: "Thatipur Main Road, Gwalior",
-    submittedDate: "2026-09-06",
-    priority: "Medium",
-    status: "In Progress",
-    department: "Electricity & Lighting",
-    description: "Four consecutive pole LED lights (Poles #34-#37) are flickering and blacked out, creating hazard for evening pedestrians.",
-    image: "https://images.unsplash.com/photo-1509198397868-475647b2a1e5?auto=format&fit=crop&q=80&w=600",
-    latitude: 26.2165,
-    longitude: 78.1970,
-    timeline: [
-      { title: "Complaint Submitted", date: "2026-09-06 07:45 PM", note: "Logged via mobile app" },
-      { title: "Under Review", date: "2026-09-07 09:15 AM", note: "Verified through street lighting SCADA" },
-      { title: "Assigned to Department", date: "2026-09-07 11:30 AM", note: "Dispatched to Zone 3 Electrical Wing" },
-      { title: "Work in Progress", date: "2026-09-08 04:00 PM", note: "Replacing driver units and cabling" },
-      { title: "Resolved", date: null, note: "Final nighttime illumination test pending" }
-    ],
-    resolution: null,
-    resolvedDate: null
-  },
-  {
-    id: "SC-2026-0009",
-    title: "Underground drinking water pipe leakage",
-    category: "Water Supply",
-    location: "Morar Cantonment, Gwalior",
-    submittedDate: "2026-09-04",
-    priority: "High",
-    status: "Resolved",
-    department: "Public Health Engineering",
-    description: "Clean drinking water bursting through road pavement since morning, causing water loss and low pressure in residential taps.",
-    image: "https://images.unsplash.com/photo-1541888946425-d0fbb18086f6?auto=format&fit=crop&q=80&w=600",
-    latitude: 26.2290,
-    longitude: 78.2245,
-    timeline: [
-      { title: "Complaint Submitted", date: "2026-09-04 06:20 AM", note: "Emergency water line report filed" },
-      { title: "Under Review", date: "2026-09-04 07:15 AM", note: "Assessed as Priority A pipeline breach" },
-      { title: "Assigned to Department", date: "2026-09-04 08:00 AM", note: "Assigned to PHE Emergency Repair Unit" },
-      { title: "Work in Progress", date: "2026-09-04 10:30 AM", note: "Excavation and pipe collar clamping underway" },
-      { title: "Resolved", date: "2026-09-05 03:30 PM", note: "Pipeline repaired, pressure restored and trench backfilled" }
-    ],
-    resolution: "The 100mm cast-iron supply pipeline was excavated, the ruptured joint was replaced with a new collar valve, and road trench backfilled.",
-    resolvedDate: "2026-09-05",
-    rating: 5,
-    feedbackSatisfied: 'yes'
-  },
-  {
-    id: "SC-2026-0008",
-    title: "Clogged stormwater drain causing street waterlogging",
-    category: "Drainage",
-    location: "Phoolbagh Chowk, Gwalior",
-    submittedDate: "2026-08-28",
-    priority: "High",
-    status: "Resolved",
-    department: "Storm Water & Drainage",
-    description: "Silt and debris accumulated in open roadside drain causing water to overflow into pedestrian walkway after light rain.",
-    image: "https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?auto=format&fit=crop&q=80&w=600",
-    latitude: 26.2120,
-    longitude: 78.1750,
-    timeline: [
-      { title: "Complaint Submitted", date: "2026-08-28 11:30 AM", note: "Citizen complaint registered" },
-      { title: "Under Review", date: "2026-08-28 01:00 PM", note: "Monitored via GIS flood hotspot tracker" },
-      { title: "Assigned to Department", date: "2026-08-29 09:30 AM", note: "Sanitation Drainage Crew Ward 14" },
-      { title: "Work in Progress", date: "2026-08-29 02:00 PM", note: "Super sucker machine deployed for desilting" },
-      { title: "Resolved", date: "2026-08-30 05:00 PM", note: "Drain desilted and grating re-installed" }
-    ],
-    resolution: "Drainage channel cleared of 3 tons of sediment and plastic debris using high-pressure vacuum unit. Water flow restored completely.",
-    resolvedDate: "2026-08-30",
-    rating: 4,
-    feedbackSatisfied: 'yes'
-  },
-  {
-    id: "SC-2026-0007",
-    title: "Broken traffic signal light at junction",
-    category: "Traffic",
-    location: "Hazira Vegetable Market, Gwalior",
-    submittedDate: "2026-08-22",
-    priority: "Critical",
-    status: "In Progress",
-    department: "Traffic Police Department",
-    description: "Traffic signal controller stuck in yellow flashing mode during peak morning hours, leading to frequent bottlenecks.",
-    image: "https://images.unsplash.com/photo-1508873696983-2df5293cb395?auto=format&fit=crop&q=80&w=600",
-    latitude: 26.2340,
-    longitude: 78.1810,
-    timeline: [
-      { title: "Complaint Submitted", date: "2026-08-22 09:00 AM", note: "Submitted by daily commuter" },
-      { title: "Under Review", date: "2026-08-22 10:15 AM", note: "Reviewed by Traffic Operations Center" },
-      { title: "Assigned to Department", date: "2026-08-22 11:45 AM", note: "Signaling & Telemetry contractor assigned" },
-      { title: "Work in Progress", date: "2026-08-23 10:00 AM", note: "Microcontroller card replacement underway" },
-      { title: "Resolved", date: null, note: "Synchronization with adaptive traffic controller pending" }
-    ],
-    resolution: null,
-    resolvedDate: null
-  },
-  {
-    id: "SC-2026-0006",
-    title: "Fallen tree branches blocking public footpath",
-    category: "Other",
-    location: "Fort Road near Gwalior Fort Gate",
-    submittedDate: "2026-08-14",
-    priority: "Low",
-    status: "Resolved",
-    department: "Parks & Urban Horticulture",
-    description: "Heavy winds brought down a large branch of banyan tree, partly blocking tourist walkway and heritage pathway.",
-    image: "https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&q=80&w=600",
-    latitude: 26.2295,
-    longitude: 78.1695,
-    timeline: [
-      { title: "Complaint Submitted", date: "2026-08-14 02:40 PM", note: "Submitted by local resident" },
-      { title: "Under Review", date: "2026-08-14 03:30 PM", note: "Horticulture section alerted" },
-      { title: "Assigned to Department", date: "2026-08-15 08:30 AM", note: "Tree trimming and clearance wing" },
-      { title: "Work in Progress", date: "2026-08-15 11:00 AM", note: "Wood cutting and hauling from pathway" },
-      { title: "Resolved", date: "2026-08-16 01:00 PM", note: "Footpath cleared and opened for pedestrian traffic" }
-    ],
-    resolution: "Fallen limbs safely removed with chainsaw equipment, debris trucked to municipal composting facility, and footpath swept clean.",
-    resolvedDate: "2026-08-16",
-    rating: 5,
-    feedbackSatisfied: 'yes'
-  },
-  {
-    id: "SC-2026-0005",
-    title: "Stagnant green water in vacant plot",
-    category: "Drainage",
-    location: "Pinto Park, Morar, Gwalior",
-    submittedDate: "2026-07-30",
-    priority: "Medium",
-    status: "Pending",
-    department: "Public Health Engineering",
-    description: "Rainwater accumulated in vacant residential plot creating mosquito breeding ground for neighboring families.",
-    image: "https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?auto=format&fit=crop&q=80&w=600",
-    latitude: 26.2360,
-    longitude: 78.2320,
-    timeline: [
-      { title: "Complaint Submitted", date: "2026-07-30 04:15 PM", note: "Registered by RWA representative" },
-      { title: "Under Review", date: "2026-07-31 10:00 AM", note: "Notice drafted for vacant plot land owner" },
-      { title: "Assigned to Department", date: null, note: "Awaiting anti-larval spray squad assignment" },
-      { title: "Work in Progress", date: null, note: "Pumping engine scheduling in progress" },
-      { title: "Resolved", date: null, note: "Pending drainage pump operation" }
-    ],
-    resolution: null,
-    resolvedDate: null
-  },
-  {
-    id: "SC-2026-0004",
-    title: "Open manhole without warning sign",
-    category: "Roads & Potholes",
-    location: "Deen Dayal Nagar, Sector 3, Gwalior",
-    submittedDate: "2026-07-15",
-    priority: "Critical",
-    status: "Resolved",
-    department: "Road Maintenance",
-    description: "Manhole cover stolen or broken on a busy neighborhood curve. Extremely dangerous for cars and schoolchildren.",
-    image: "https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?auto=format&fit=crop&q=80&w=600",
-    latitude: 26.2410,
-    longitude: 78.2050,
-    timeline: [
-      { title: "Complaint Submitted", date: "2026-07-15 08:10 AM", note: "Urgent citizen safety report" },
-      { title: "Under Review", date: "2026-07-15 08:30 AM", note: "Escalated to Emergency Quick Response Team" },
-      { title: "Assigned to Department", date: "2026-07-15 09:00 AM", note: "Roads & Storm Maintenance Unit" },
-      { title: "Work in Progress", date: "2026-07-15 09:45 AM", note: "Temporary barricade erected & replacement cover cast" },
-      { title: "Resolved", date: "2026-07-15 03:00 PM", note: "Heavy-duty ductile iron manhole cover locked in place" }
-    ],
-    resolution: "New heavy ductile-iron SFRC manhole cover installed with concrete rim reinforcement. High-visibility road markers painted.",
-    resolvedDate: "2026-07-15",
-    rating: 5,
-    feedbackSatisfied: 'yes'
-  },
-  {
-    id: "SC-2026-0003",
-    title: "Commercial hoarding erected without municipal permit",
-    category: "Other",
-    location: "Shinde Ki Chhawani, Gwalior",
-    submittedDate: "2026-06-25",
-    priority: "Low",
-    status: "Rejected",
-    department: "Urban Development & Town Planning",
-    description: "Unapproved steel advertising billboard erected over electrical wires near commercial complex.",
-    image: "https://images.unsplash.com/photo-1508873696983-2df5293cb395?auto=format&fit=crop&q=80&w=600",
-    latitude: 26.2085,
-    longitude: 78.1680,
-    timeline: [
-      { title: "Complaint Submitted", date: "2026-06-25 11:15 AM", note: "Complaint filed by shopkeeper" },
-      { title: "Under Review", date: "2026-06-26 03:00 PM", note: "Site inspection conducted by building inspector" },
-      { title: "Assigned to Department", date: "2026-06-27 10:00 AM", note: "Advertising Licensing Section" },
-      { title: "Work in Progress", date: null, note: "Review of municipal registration certificates" },
-      { title: "Rejected", date: "2026-06-28 04:30 PM", note: "Structure possesses valid permission #ADV-2026-8941" }
-    ],
-    resolution: "Inspection revealed the advertisement board has valid municipal permission #ADV-2026-8941 with structural stability compliance certificate. Issue closed as non-violation.",
-    resolvedDate: "2026-06-28"
-  },
-  {
-    id: "SC-2026-0002",
-    title: "Low water pressure during scheduled supply hours",
-    category: "Water Supply",
-    location: "Kampoo Road, Lashkar, Gwalior",
-    submittedDate: "2026-06-08",
-    priority: "Medium",
-    status: "Resolved",
-    department: "Public Health Engineering",
-    description: "Water pressure has decreased substantially over the past two weeks, making it impossible to fill rooftop storage tanks.",
-    image: "https://images.unsplash.com/photo-1541888946425-d0fbb18086f6?auto=format&fit=crop&q=80&w=600",
-    latitude: 26.1950,
-    longitude: 78.1570,
-    timeline: [
-      { title: "Complaint Submitted", date: "2026-06-08 07:00 AM", note: "Submitted via citizen portal" },
-      { title: "Under Review", date: "2026-06-08 12:30 PM", note: "Checked against water booster station logs" },
-      { title: "Assigned to Department", date: "2026-06-09 09:00 AM", note: "Kampoo Feeder Valve Operations Team" },
-      { title: "Work in Progress", date: "2026-06-10 11:00 AM", note: "Sluice valve descaling and air release valve servicing" },
-      { title: "Resolved", date: "2026-06-11 02:00 PM", note: "Pressure restored to normal 2.2 bar level" }
-    ],
-    resolution: "Air lock removed from secondary distribution line and pressure reducing valve recalibrated. Full morning supply pressure restored.",
-    resolvedDate: "2026-06-11",
-    rating: null,
-    feedbackSatisfied: null
-  },
-  {
-    id: "SC-2026-0001",
-    title: "Illegal construction debris dumped on vacant road corner",
-    category: "Garbage & Sanitation",
-    location: "Naya Bazaar, Lashkar, Gwalior",
-    submittedDate: "2026-05-19",
-    priority: "Medium",
-    status: "Rejected",
-    department: "Sanitation & Waste",
-    description: "Cement rubble and bricks dumped on private boundary wall corner obstructing turn.",
-    image: "https://images.unsplash.com/photo-1532996122724-e3c354a0b15b?auto=format&fit=crop&q=80&w=600",
-    latitude: 26.2020,
-    longitude: 78.1635,
-    timeline: [
-      { title: "Complaint Submitted", date: "2026-05-19 10:00 AM", note: "Logged with mobile photo" },
-      { title: "Under Review", date: "2026-05-20 11:30 AM", note: "Field visit by ward sanitation inspector" },
-      { title: "Assigned to Department", date: "2026-05-20 02:00 PM", note: "Private Encroachment Wing" },
-      { title: "Work in Progress", date: null, note: "Ownership verification" },
-      { title: "Rejected", date: "2026-05-21 04:00 PM", note: "Located inside demarcated private construction boundary" }
-    ],
-    resolution: "Site inspection verified that the material is within private registered property undergoing active renovation. Does not encroach public right of way.",
-    resolvedDate: "2026-05-21"
-  },
-  {
-    id: "SC-2026-0010",
-    title: "Non-functional high mast light at roundabout",
-    category: "Streetlight",
-    location: "Padav Railway Station Area, Gwalior",
-    submittedDate: "2026-04-12",
-    priority: "Low",
-    status: "Pending",
-    department: "Electricity & Lighting",
-    description: "Roundabout center high mast light tower has 3 of 6 sodium lamps fused, reducing night visibility for commuters.",
-    image: "https://images.unsplash.com/photo-1509198397868-475647b2a1e5?auto=format&fit=crop&q=80&w=600",
-    latitude: 26.2210,
-    longitude: 78.1880,
-    timeline: [
-      { title: "Complaint Submitted", date: "2026-04-12 09:15 PM", note: "Reported by auto driver association" },
-      { title: "Under Review", date: "2026-04-13 10:30 AM", note: "Hydraulic hoist crane request pending" },
-      { title: "Assigned to Department", date: null, note: "High Mast Special Maintenance Wing" },
-      { title: "Work in Progress", date: null, note: "Awaiting replacement luminaires" },
-      { title: "Resolved", date: null, note: "Pending hoist elevation and lamp change" }
-    ],
-    resolution: null,
-    resolvedDate: null
-  },
-  {
-    id: "SC-2026-0013",
-    title: "Deep road depression and asphalt cracking",
-    category: "Roads & Potholes",
-    location: "Alkapuri, City Center, Gwalior",
-    submittedDate: "2026-03-20",
-    priority: "High",
-    status: "In Progress",
-    department: "Road Maintenance",
-    description: "Road surface sinking near culvert crossing, forming a 4-inch depression that violently jars car suspensions.",
-    image: "https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?auto=format&fit=crop&q=80&w=600",
-    latitude: 26.2140,
-    longitude: 78.1845,
-    timeline: [
-      { title: "Complaint Submitted", date: "2026-03-20 03:30 PM", note: "Reported by resident" },
-      { title: "Under Review", date: "2026-03-21 11:00 AM", note: "Culvert structural engineer survey" },
-      { title: "Assigned to Department", date: "2026-03-22 09:30 AM", note: "Civil Infrastructure Division" },
-      { title: "Work in Progress", date: "2026-03-24 10:00 AM", note: "Base leveling and sub-grade compaction" },
-      { title: "Resolved", date: null, note: "Bituminous wearing course application scheduled" }
-    ],
-    resolution: null,
-    resolvedDate: null
-  }
-];
-
-const CATEGORIES = [
-  "All Categories",
-  "Roads & Potholes",
-  "Garbage & Sanitation",
-  "Streetlight",
-  "Water Supply",
-  "Drainage",
-  "Traffic",
-  "Other"
-];
-
-const STATUSES = [
-  "All Status",
-  "Pending",
-  "In Progress",
-  "Resolved",
-  "Rejected"
-];
-
-const PRIORITIES = [
-  "All Priority",
-  "Low",
-  "Medium",
-  "High",
-  "Critical"
-];
+const CATEGORIES = ['All Categories', ...COMPLAINT_CATEGORIES];
+const STATUSES = ['All Status', ...COMPLAINT_STATUSES];
+const PRIORITIES = ['All Priority', ...COMPLAINT_PRIORITIES];
 
 const DATE_RANGES = [
   "All Time",
@@ -455,8 +95,8 @@ export const ComplaintPriorityBadge = ({ priority }) => {
 const MyComplaints = () => {
   const navigate = useNavigate();
 
-  // Primary state
-  const [complaints, setComplaints] = useState(INITIAL_COMPLAINTS);
+  // Primary state: initialized to empty array (loads real MongoDB complaints via api.js)
+  const [complaints, setComplaints] = useState([]);
   const [loading, setLoading] = useState(true);
 
   // Search & Filters state
@@ -466,9 +106,9 @@ const MyComplaints = () => {
   const [selectedPriority, setSelectedPriority] = useState('All Priority');
   const [selectedDateRange, setSelectedDateRange] = useState('All Time');
 
-  // Pagination state
+  // Pagination state (displays up to 50 complaints per page)
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 8;
+  const itemsPerPage = 50;
 
   // Modal inspection state
   const [activeComplaint, setActiveComplaint] = useState(null);
@@ -482,23 +122,24 @@ const MyComplaints = () => {
 
     const loadCitizenComplaints = async () => {
       try {
-        const res = await getMyComplaints();
-        if (isMounted && res.success && Array.isArray(res.data) && res.data.length > 0) {
+        setLoading(true);
+        const res = await getMyComplaints({ limit: 50 });
+        if (isMounted && res.success && Array.isArray(res.data)) {
           const mapped = res.data.map(item => ({
             id: item.complaintId || item._id,
             _id: item._id,
             title: item.title,
             category: item.category,
-            location: `${item.area || 'City Center'}, Gwalior`,
+            location: item.address || `${item.area || 'City Center'}, Gwalior`,
             address: item.address,
             submittedDate: (item.createdAt || '').slice(0, 10),
             priority: item.priority || 'Medium',
             status: item.status || 'Pending',
             department: item.departmentName || 'Unassigned',
             description: item.description,
-            image: item.image || "https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?auto=format&fit=crop&q=80&w=600",
-            latitude: item.location?.lat || 26.2183,
-            longitude: item.location?.lng || 78.1828,
+            image: item.image || null,
+            latitude: item.location?.lat || null,
+            longitude: item.location?.lng || null,
             timeline: item.timeline?.map(t => ({
               title: t.status === 'Pending' ? 'Complaint Submitted' : t.status,
               date: t.date ? new Date(t.date).toLocaleString() : null,
@@ -512,7 +153,10 @@ const MyComplaints = () => {
           setComplaints(mapped);
         }
       } catch (err) {
-        console.warn('Backend complaints fetch skipped, utilizing baseline data:', err.message);
+        console.error('Failed to load citizen complaints:', err.message);
+        if (isMounted) {
+          setComplaints([]);
+        }
       } finally {
         if (isMounted) {
           setLoading(false);

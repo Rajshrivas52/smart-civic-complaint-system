@@ -24,8 +24,17 @@ export const protect = async (req, res, next) => {
     });
   }
 
+  const jwtSecret = process.env.JWT_SECRET || (process.env.NODE_ENV === 'production' ? null : 'dev_jwt_secret_smart_civic_2026');
+  if (!jwtSecret) {
+    console.error('[Security Error] JWT_SECRET environment variable is missing in production.');
+    return res.status(500).json({
+      success: false,
+      message: 'Authentication configuration error.'
+    });
+  }
+
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'dev_jwt_secret_smart_civic_2026');
+    const decoded = jwt.verify(token, jwtSecret);
 
     let user = null;
     const role = (decoded.role || '').toLowerCase();

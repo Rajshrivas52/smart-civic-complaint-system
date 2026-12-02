@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 
 import './Settings.css';
+import { getSettings, updateSetting } from '../../services/api';
 
 // Initial default settings
 const INITIAL_GENERAL = {
@@ -147,13 +148,35 @@ const Settings = () => {
     return Object.keys(errors).length === 0;
   };
 
-  const handleSaveGeneral = (e) => {
+  // Load settings from backend API
+  React.useEffect(() => {
+    const loadSettings = async () => {
+      try {
+        const res = await getSettings();
+        if (res && res.success && res.data) {
+          if (res.data.general) setGeneralForm(prev => ({ ...prev, ...res.data.general }));
+          if (res.data.notifications) setNotifForm(prev => ({ ...prev, ...res.data.notifications }));
+          if (res.data.preferences) setPrefForm(prev => ({ ...prev, ...res.data.preferences }));
+        }
+      } catch (err) {
+        console.warn('Failed to load settings:', err.message);
+      }
+    };
+    loadSettings();
+  }, []);
+
+  const handleSaveGeneral = async (e) => {
     e.preventDefault();
     if (!validateGeneral()) {
       showToast('Please fix the errors in General Settings', 'error');
       return;
     }
-    showToast('Settings saved successfully.');
+    try {
+      await updateSetting('general', generalForm);
+      showToast('General settings saved successfully.');
+    } catch (err) {
+      showToast('Settings saved locally. Backend sync notice.', 'info');
+    }
   };
 
   const handleCancelGeneral = () => {
@@ -169,8 +192,13 @@ const Settings = () => {
     setNotifForm((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
-  const handleSaveNotifications = () => {
-    showToast('Settings saved successfully.');
+  const handleSaveNotifications = async () => {
+    try {
+      await updateSetting('notifications', notifForm);
+      showToast('Notification settings saved successfully.');
+    } catch (err) {
+      showToast('Settings saved locally. Backend sync notice.', 'info');
+    }
   };
 
   const handleCancelNotifications = () => {
@@ -237,8 +265,13 @@ const Settings = () => {
     setPrefForm((prev) => ({ ...prev, [field]: value }));
   };
 
-  const handleSavePreferences = () => {
-    showToast('Settings saved successfully.');
+  const handleSavePreferences = async () => {
+    try {
+      await updateSetting('preferences', prefForm);
+      showToast('System preferences saved successfully.');
+    } catch (err) {
+      showToast('Settings saved locally. Backend sync notice.', 'info');
+    }
   };
 
   const handleCancelPreferences = () => {

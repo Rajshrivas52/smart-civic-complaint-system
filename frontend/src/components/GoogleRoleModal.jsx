@@ -113,7 +113,7 @@ const GoogleRoleModal = ({
             Choose Your Account Type
           </h2>
           <p className="google-role-modal-subtitle">
-            Finish setting up your CivicAI profile by selecting your role in the system.
+            Finish setting up your Smart Civic profile by selecting your role in the system.
           </p>
         </div>
 

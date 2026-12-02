@@ -758,7 +758,7 @@ const CitizenProfile = () => {
           <div className="tab-pane animate-fade-in">
             <div className="content-card">
               <h3 className="card-title">Notification Preferences</h3>
-              <p className="card-subtitle">Choose how and when CivicAI alerts you about updates on your complaints.</p>
+              <p className="card-subtitle">Choose how and when Smart Civic alerts you about updates on your complaints.</p>
 
               <div className="prefs-sections-grid">
                 {/* Complaint Updates Toggles */}
@@ -1068,7 +1068,7 @@ const CitizenProfile = () => {
           <div className="privacy-item">
             <div>
               <h4 className="item-title">Location Permissions</h4>
-              <p className="item-desc">Allow CivicAI GPS auto-tagging when reporting complaints.</p>
+              <p className="item-desc">Allow Smart Civic GPS auto-tagging when reporting complaints.</p>
             </div>
             <div className="toggle-switch-wrapper">
               <input
@@ -1223,7 +1223,7 @@ const CitizenProfile = () => {
                 </div>
                 <div>
                   <h3 className="modal-title">Active Logged-in Sessions</h3>
-                  <span className="modal-sub">Devices currently authenticated to your CivicAI account.</span>
+                  <span className="modal-sub">Devices currently authenticated to your Smart Civic account.</span>
                 </div>
               </div>
               <button className="modal-close-btn" onClick={() => setIsSessionsModalOpen(false)}>
@@ -1282,7 +1282,7 @@ const CitizenProfile = () => {
 
             <div className="modal-body">
               <p className="modal-message-text">
-                Are you sure you want to delete your CivicAI citizen account? Type <strong>DELETE</strong> in the box below to confirm account removal.
+                Are you sure you want to delete your Smart Civic citizen account? Type <strong>DELETE</strong> in the box below to confirm account removal.
               </p>
 
               <div className="form-group margin-top-md">

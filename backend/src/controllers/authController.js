@@ -14,9 +14,13 @@ const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
  * Generate JWT signed token
  */
 const generateToken = (account) => {
+  const jwtSecret = process.env.JWT_SECRET || (process.env.NODE_ENV === 'production' ? null : 'dev_jwt_secret_smart_civic_2026');
+  if (!jwtSecret) {
+    throw new Error('JWT_SECRET must be configured.');
+  }
   return jwt.sign(
     { id: account._id, role: account.role || 'citizen', email: account.email },
-    process.env.JWT_SECRET || 'dev_jwt_secret_smart_civic_2026',
+    jwtSecret,
     { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
   );
 };
@@ -336,8 +340,8 @@ export const googleAuth = async (req, res, next) => {
 
     // 1. Verify Google ID token
     let payload;
-    if (process.env.NODE_ENV !== 'production' && typeof credential === 'string' && credential.startsWith('mock-google-token-')) {
-      // Mock support for fast automated browser verification tests
+    if (process.env.ALLOW_MOCK_AUTH === 'true' && process.env.NODE_ENV !== 'production' && typeof credential === 'string' && credential.startsWith('mock-google-token-')) {
+      // Mock support for automated integration verification tests only when explicitly allowed
       const mockRole = credential.replace('mock-google-token-', '').toLowerCase();
       payload = {
         sub: `google-mock-sub-${mockRole}-${Date.now()}`,
@@ -491,49 +495,10 @@ export const googleAuth = async (req, res, next) => {
           }
         ]
       });
-    } else if (requestedRole === 'department') {
-      const deptId = `DEPT-${Date.now().toString().slice(-6)}`;
-      const baseName = googleName && googleName !== 'User' ? googleName : googleEmail.split('@')[0];
-      const targetDeptName = (departmentName && departmentName.trim()) 
-        ? departmentName.trim() 
-        : `${baseName} Department`;
-
-      // Check if department exists by name or email
-      const escapedDeptName = targetDeptName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      let existingDept = await Department.findOne({
-        $or: [
-          { name: new RegExp(`^${escapedDeptName}$`, 'i') },
-          { email: googleEmail }
-        ]
-      });
-
-      if (existingDept) {
-        existingDept.googleId = googleSub;
-        existingDept.authProvider = 'google';
-        existingDept.head = googleName;
-        if (googlePicture && !existingDept.avatar) existingDept.avatar = googlePicture;
-        existingDept.lastActive = new Date();
-        await existingDept.save({ validateBeforeSave: false });
-        newAccount = existingDept;
-      } else {
-        const deptCode = await generateUniqueDepartmentCode(targetDeptName);
-        newAccount = await Department.create({
-          departmentId: deptId,
-          name: targetDeptName,
-          code: deptCode,
-          email: googleEmail,
-          googleId: googleSub,
-          authProvider: 'google',
-          role: 'department',
-          head: googleName,
-          phone: '',
-          status: 'Active'
-        });
-      }
     } else {
-      return res.status(400).json({
+      return res.status(403).json({
         success: false,
-        message: 'Invalid account role selected. Administrator accounts cannot be registered publicly.'
+        message: 'Municipal Department and Administrator accounts must be created by municipal administration. Public registration is only available for citizens.'
       });
     }
 

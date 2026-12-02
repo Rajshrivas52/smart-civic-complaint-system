@@ -123,9 +123,9 @@ const CitizenDashboard = () => {
     return list.slice(0, 5);
   }, [complaints]);
 
-  // Top 5 recent complaints for the list
+  // Top complaints for the list (expanded limit up to 50)
   const recentComplaints = useMemo(() => {
-    return complaints.slice(0, 5);
+    return complaints.slice(0, 50);
   }, [complaints]);
 
   return (

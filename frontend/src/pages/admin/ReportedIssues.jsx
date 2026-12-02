@@ -22,7 +22,7 @@ import Select from '../../components/Select';
 import Badge from '../../components/Badge';
 import Button from '../../components/Button';
 import { getReportIssues } from '../../services/api';
-import { mockCategories } from '../../utils/mockData';
+import { COMPLAINT_CATEGORIES } from '../../constants/civicConstants';
 
 const ReportedIssues = () => {
   const [reports, setReports] = useState([]);
@@ -170,7 +170,7 @@ const ReportedIssues = () => {
 
           <div style={{ width: '180px' }}>
             <Select 
-              options={['All', ...mockCategories]}
+              options={['All', ...COMPLAINT_CATEGORIES]}
               value={selectedCategory}
               onChange={(e) => setSelectedCategory(e.target.value)}
             />

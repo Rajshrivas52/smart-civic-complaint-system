@@ -23,19 +23,35 @@ import {
   RefreshCw
 } from 'lucide-react';
 
-import { getComplaints, assignComplaint, updateComplaintStatus } from '../../services/api';
+import { getComplaints, assignComplaint, updateComplaintStatus, getDepartments } from '../../services/api';
 import './AllComplaints.css';
 
 import { 
-  mockComplaints, 
-  adminComplaintsStats,
   COMPLAINT_STATUSES,
   COMPLAINT_CATEGORIES,
   COMPLAINT_PRIORITIES,
-  COMPLAINT_DEPARTMENTS,
-  COMPLAINT_AREAS,
-  COMPLAINT_DATE_FILTERS
-} from '../../utils/mockData';
+  COMPLAINT_AREAS
+} from '../../constants/civicConstants';
+
+const COMPLAINT_DEPARTMENTS = [
+  'All',
+  'Public Works',
+  'Sanitation',
+  'Water Supply',
+  'Electricity',
+  'Traffic Management',
+  'Parks & Environment',
+  'Unassigned'
+];
+
+const COMPLAINT_DATE_FILTERS = [
+  'All',
+  'Today',
+  'Last 7 Days',
+  'Last 30 Days',
+  'This Month',
+  'This Year'
+];
 
 // Department list for modal assignment (excluding 'All' and 'Unassigned')
 const ASSIGNABLE_DEPARTMENTS = [
@@ -95,8 +111,18 @@ export const StatusBadge = ({ status }) => {
 const AllComplaints = () => {
   const navigate = useNavigate();
 
-  // Local state for complaints (enables in-memory updates for assigns & status changes)
-  const [complaints, setComplaints] = useState(mockComplaints);
+  // Local state for complaints (initialized to empty array, populated from real MongoDB data)
+  const [complaints, setComplaints] = useState([]);
+  const [assignableDepts, setAssignableDepts] = useState(ASSIGNABLE_DEPARTMENTS);
+
+  // Compute live KPI summary stats from complaints
+  const adminComplaintsStats = useMemo(() => {
+    const total = complaints.length;
+    const pending = complaints.filter(c => c.status === 'Pending').length;
+    const inProgress = complaints.filter(c => c.status === 'In Progress' || c.status === 'Assigned').length;
+    const highPriority = complaints.filter(c => c.priority === 'High' || c.priority === 'Critical').length;
+    return { total, pending, inProgress, highPriority };
+  }, [complaints]);
 
   // Search & Filter state
   const [searchQuery, setSearchQuery] = useState('');
@@ -172,7 +198,7 @@ const AllComplaints = () => {
     try {
       setIsLoading(true);
       const res = await getComplaints({ limit: 100 });
-      if (res.success && Array.isArray(res.data) && res.data.length > 0) {
+      if (res.success && Array.isArray(res.data)) {
         const mapped = res.data.map(item => ({
           id: item.complaintId || item._id,
           _id: item._id,
@@ -194,7 +220,8 @@ const AllComplaints = () => {
         setComplaints(mapped);
       }
     } catch (err) {
-      console.warn('Backend complaints fetch skipped:', err.message);
+      console.error('Backend complaints fetch failed:', err.message);
+      setComplaints([]);
     } finally {
       setIsLoading(false);
     }
@@ -202,6 +229,22 @@ const AllComplaints = () => {
 
   useEffect(() => {
     fetchAdminComplaints();
+
+    // Fetch real departments for assignment modal
+    const fetchDepartments = async () => {
+      try {
+        const res = await getDepartments();
+        if (res && res.success && Array.isArray(res.data) && res.data.length > 0) {
+          const names = res.data.map(d => d.name).filter(Boolean);
+          if (names.length > 0) {
+            setAssignableDepts(names);
+          }
+        }
+      } catch (deptErr) {
+        console.warn('Failed to fetch departments list:', deptErr.message);
+      }
+    };
+    fetchDepartments();
   }, []);
 
   // Refresh complaints from backend
@@ -1129,7 +1172,7 @@ const AllComplaints = () => {
                     onChange={(e) => setAssignModal({ ...assignModal, department: e.target.value })}
                     required
                   >
-                    {ASSIGNABLE_DEPARTMENTS.map(d => (
+                    {assignableDepts.map(d => (
                       <option key={d} value={d}>{d}</option>
                     ))}
                   </select>

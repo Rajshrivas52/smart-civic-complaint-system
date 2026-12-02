@@ -31,79 +31,7 @@ import {
 } from 'lucide-react';
 
 import './HelpSupport.css';
-
-// --------------------------------------------------------------------------
-// MOCK DATA SETS
-// --------------------------------------------------------------------------
-
-const initialSupportRequests = [
-  {
-    ticketId: 'SUP-1001',
-    subject: 'Google Maps not loading in GIS interactive module',
-    category: 'Maps',
-    priority: 'High',
-    status: 'Open',
-    createdAt: 'Today, 10:24 AM',
-    lastUpdated: '15 mins ago',
-    description: 'The GIS Complaint Map page displays a blank tile container when zooming into Sector 4 hotspot cluster. Satellite view fails to render street markers.',
-    supportResponse: 'Our technical infrastructure team is investigating the Google Maps JavaScript API quota and CDN tile provider.'
-  },
-  {
-    ticketId: 'SUP-1002',
-    subject: 'Unable to assign complaint to Sanitation staff',
-    category: 'Complaint Management',
-    priority: 'Medium',
-    status: 'In Progress',
-    createdAt: 'Yesterday, 04:15 PM',
-    lastUpdated: '2 hours ago',
-    description: 'When assigning complaint CMP1048 to the Solid Waste division, the dropdown menu occasionally freezes on mobile tablet viewports.',
-    supportResponse: 'Assigned to the frontend engineering squad. A hotfix patch for dropdown touch handlers is currently in staging.'
-  },
-  {
-    ticketId: 'SUP-1003',
-    subject: 'User account verification glitch on citizen portal',
-    category: 'User Management',
-    priority: 'Low',
-    status: 'Resolved',
-    createdAt: 'Sep 3, 2026',
-    lastUpdated: 'Sep 4, 2026',
-    description: 'Citizen USR-1024 reported not receiving the activation confirmation code after registering through the public landing page.',
-    supportResponse: 'Email verification queue cleared and user account manually verified. Confirmed citizen successfully logged in.'
-  },
-  {
-    ticketId: 'SUP-1004',
-    subject: 'Automated escalation delay for high priority civic issues',
-    category: 'Notifications',
-    priority: 'High',
-    status: 'Open',
-    createdAt: 'Sep 5, 2026',
-    lastUpdated: 'Yesterday',
-    description: 'Complaints marked with High Priority are taking up to 45 minutes to trigger the admin notification banner instead of real-time broadcast.',
-    supportResponse: 'Notification polling background worker inspected; worker thread concurrency being scaled.'
-  },
-  {
-    ticketId: 'SUP-1005',
-    subject: 'Department resolution rate calculation query in Analytics',
-    category: 'Analytics',
-    priority: 'Medium',
-    status: 'In Progress',
-    createdAt: 'Sep 4, 2026',
-    lastUpdated: 'Yesterday, 06:30 PM',
-    description: 'Water & Sanitation resolution rate shows 88% while closed complaints count indicates 92% based on month-to-date figures.',
-    supportResponse: 'Reviewing KPI formulas in Analytics service. The metric accounts for unresolved complaints from previous quarterly roll-over.'
-  },
-  {
-    ticketId: 'SUP-1006',
-    subject: 'Municipal zone boundary update request for North Sector',
-    category: 'Maps',
-    priority: 'Low',
-    status: 'Closed',
-    createdAt: 'Sep 1, 2026',
-    lastUpdated: 'Sep 2, 2026',
-    description: 'Requesting updated GeoJSON ward coordinates to reflect recently rezoned civic subdivisions in North Sector Ward 12.',
-    supportResponse: 'New GeoJSON boundary polygons imported into administrative GIS layer.'
-  }
-];
+import { getSupportTickets, createSupportTicket } from '../../services/api';
 
 const helpCategories = [
   { id: 'Complaint Management', title: 'Complaint Management', count: 8, icon: FileText },
@@ -296,8 +224,37 @@ const HelpSupport = () => {
   // FAQ Accordion expanded state (single expanded at a time)
   const [expandedFaqId, setExpandedFaqId] = useState(1);
 
-  // Support Requests State
-  const [supportRequests, setSupportRequests] = useState(initialSupportRequests);
+  // Support Requests State (loaded from real backend support ticket API)
+  const [supportRequests, setSupportRequests] = useState([]);
+
+  const fetchTickets = async () => {
+    try {
+      const res = await getSupportTickets();
+      if (res && res.success && Array.isArray(res.data)) {
+        const mapped = res.data.map(t => ({
+          id: t.ticketId || t._id,
+          _id: t._id,
+          ticketId: t.ticketId || `SUP-${t._id.toString().slice(-4)}`,
+          subject: t.subject,
+          category: t.category,
+          priority: t.priority || 'Medium',
+          status: t.status || 'Open',
+          createdAt: (t.createdAt || '').slice(0, 10) || 'Recently',
+          lastUpdated: 'Recently',
+          description: t.description,
+          supportResponse: t.response || 'Your ticket has been received and queued for review.'
+        }));
+        setSupportRequests(mapped);
+      }
+    } catch (err) {
+      console.error('Failed to load support tickets:', err.message);
+      setSupportRequests([]);
+    }
+  };
+
+  React.useEffect(() => {
+    fetchTickets();
+  }, []);
   const [ticketSearch, setTicketSearch] = useState('');
   const [ticketStatusFilter, setTicketStatusFilter] = useState('All');
   const [ticketPriorityFilter, setTicketPriorityFilter] = useState('All');
@@ -438,24 +395,21 @@ const HelpSupport = () => {
     return Object.keys(errors).length === 0;
   };
 
-  const handleFormSubmit = (e) => {
+  const handleFormSubmit = async (e) => {
     e.preventDefault();
     if (!validateForm()) return;
 
-    const nextIdNum = 1000 + supportRequests.length + 1;
-    const newTicket = {
-      ticketId: `SUP-${nextIdNum}`,
-      subject: newTicketForm.subject.trim(),
-      category: newTicketForm.category,
-      priority: newTicketForm.priority,
-      status: 'Open',
-      createdAt: 'Just now',
-      lastUpdated: 'Just now',
-      description: newTicketForm.description.trim(),
-      supportResponse: 'Your ticket has been received and queued for review by municipal technical support.'
-    };
-
-    setSupportRequests([newTicket, ...supportRequests]);
+    try {
+      await createSupportTicket({
+        subject: newTicketForm.subject.trim(),
+        category: newTicketForm.category,
+        priority: newTicketForm.priority,
+        description: newTicketForm.description.trim()
+      });
+      await fetchTickets();
+    } catch (err) {
+      console.warn('Backend ticket creation notice:', err.message);
+    }
     setIsSubmitModalOpen(false);
     setNewTicketForm({
       subject: '',

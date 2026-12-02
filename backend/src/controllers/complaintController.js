@@ -92,15 +92,17 @@ const findTargetDepartment = async (category) => {
  */
 const generateComplaintId = async () => {
   const currentYear = new Date().getFullYear();
-  const count = await Complaint.countDocuments();
+  const count = Math.max(await Complaint.countDocuments(), await ReportIssue.countDocuments());
   let sequenceNumber = count + 1;
   let candidateId = `SC-${currentYear}-${String(sequenceNumber).padStart(4, '0')}`;
 
-  let exists = await Complaint.findOne({ complaintId: candidateId });
+  let exists = (await Complaint.findOne({ complaintId: candidateId })) ||
+               (await ReportIssue.findOne({ $or: [{ reportId: candidateId }, { complaintId: candidateId }] }));
   while (exists) {
     sequenceNumber++;
     candidateId = `SC-${currentYear}-${String(sequenceNumber).padStart(4, '0')}`;
-    exists = await Complaint.findOne({ complaintId: candidateId });
+    exists = (await Complaint.findOne({ complaintId: candidateId })) ||
+             (await ReportIssue.findOne({ $or: [{ reportId: candidateId }, { complaintId: candidateId }] }));
   }
 
   return candidateId;
@@ -414,7 +416,7 @@ export const getComplaints = async (req, res, next) => {
       q,
       dateFilter,
       page = 1,
-      limit = 10,
+      limit = 50,
       sortBy = 'createdAt',
       sortOrder = 'desc'
     } = req.query;
@@ -528,7 +530,7 @@ export const getComplaints = async (req, res, next) => {
 
     // 5. Pagination & Sorting
     const parsedPage = Math.max(parseInt(page, 10) || 1, 1);
-    const parsedLimit = Math.min(Math.max(parseInt(limit, 10) || 10, 1), 100);
+    const parsedLimit = Math.min(Math.max(parseInt(limit, 10) || 50, 1), 100);
     const skip = (parsedPage - 1) * parsedLimit;
 
     const sortDirection = sortOrder.toLowerCase() === 'asc' ? 1 : -1;
@@ -564,15 +566,48 @@ export const getComplaints = async (req, res, next) => {
 export const getMyComplaints = async (req, res, next) => {
   try {
     const user = req.user;
+    const { limit = 50, page = 1 } = req.query;
+    const parsedLimit = Math.min(Math.max(parseInt(limit, 10) || 50, 1), 100);
+    const parsedPage = Math.max(parseInt(page, 10) || 1, 1);
 
-    const [complaints, total, pending, inProgress, resolved, rejected] = await Promise.all([
+    // Fetch complaints belonging exclusively to this authenticated citizen from both collections
+    const [rawComplaints, rawReports] = await Promise.all([
       Complaint.find({ citizen: user._id }).sort({ createdAt: -1 }).lean(),
-      Complaint.countDocuments({ citizen: user._id }),
-      Complaint.countDocuments({ citizen: user._id, status: 'Pending' }),
-      Complaint.countDocuments({ citizen: user._id, status: { $in: ['Assigned', 'In Progress'] } }),
-      Complaint.countDocuments({ citizen: user._id, status: 'Resolved' }),
-      Complaint.countDocuments({ citizen: user._id, status: 'Rejected' })
+      ReportIssue.find({ citizen: user._id }).sort({ createdAt: -1 }).lean()
     ]);
+
+    // Merge without duplicates (using complaintId or reportId as unique key)
+    const complaintMap = new Map();
+    // Add Complaints first
+    rawComplaints.forEach(item => {
+      const key = item.complaintId || item._id.toString();
+      complaintMap.set(key, item);
+    });
+    // Add any ReportIssues that were stored in MongoDB but missed Complaint dual-save
+    rawReports.forEach(item => {
+      const key = item.complaintId || item.reportId || item._id.toString();
+      if (!complaintMap.has(key)) {
+        complaintMap.set(key, {
+          ...item,
+          complaintId: item.complaintId || item.reportId
+        });
+      }
+    });
+
+    // Sort newest first
+    const allComplaints = Array.from(complaintMap.values()).sort(
+      (a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)
+    );
+
+    const total = allComplaints.length;
+    const pending = allComplaints.filter(c => c.status === 'Pending').length;
+    const inProgress = allComplaints.filter(c => c.status === 'Assigned' || c.status === 'In Progress').length;
+    const resolved = allComplaints.filter(c => c.status === 'Resolved').length;
+    const rejected = allComplaints.filter(c => c.status === 'Rejected').length;
+
+    // Apply pagination up to 50 complaints per page
+    const skip = (parsedPage - 1) * parsedLimit;
+    const paginated = allComplaints.slice(skip, skip + parsedLimit);
 
     res.status(200).json({
       success: true,
@@ -583,8 +618,11 @@ export const getMyComplaints = async (req, res, next) => {
         resolved,
         rejected
       },
-      count: complaints.length,
-      data: complaints
+      count: paginated.length,
+      total,
+      totalPages: Math.ceil(total / parsedLimit) || 1,
+      currentPage: parsedPage,
+      data: paginated
     });
   } catch (error) {
     next(error);
